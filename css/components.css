@@ -462,7 +462,6 @@ html:not(.no-js) .email-fallback { display: none; }
   padding: 0;
   list-style: none;
 }
-.social a,
 .resume-link:not(.btn) {
   display: inline-flex;
   align-items: center;
@@ -474,8 +473,39 @@ html:not(.no-js) .email-fallback { display: none; }
   font-weight: 500;
   text-decoration: none;
 }
-.social a::after { content: "↗"; content: "↗" / ""; color: var(--muted); }
 .resume-link:not(.btn)::after { content: "↓"; content: "↓" / ""; color: var(--muted); }
+
+/* Social links: a logo in a 44 px pill; the name rolls open on hover or keyboard focus,
+   and is always shown on touch screens (no hover there). */
+.social a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 11px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.social__icon { flex: none; width: 20px; height: 20px; }
+.social__label {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+}
+.social__label::after { content: " ↗"; content: " ↗" / ""; color: var(--muted); }
+.social a:is(:hover, :focus-visible) .social__label {
+  max-width: 10em;
+  margin-left: 8px;
+  padding-right: 7px;
+  opacity: 1;
+}
+@media (hover: none) {
+  .social .social__label { max-width: none; margin-left: 8px; padding-right: 7px; opacity: 1; }
+}
 
 /* ---------- Footer band: the giant faded wordmark behind the skyline ---------- */
 
@@ -509,6 +539,10 @@ html:not(.no-js) .email-fallback { display: none; }
   .resume-link.is-success,
   .copy-email.is-success { animation: copy-pulse 300ms var(--ease); }
   .icon { transition: opacity 150ms var(--ease), transform 150ms var(--ease), filter 150ms var(--ease); }
+  .social__label {
+    transition: max-width 220ms var(--ease), margin-left 220ms var(--ease),
+      padding-right 220ms var(--ease), opacity 160ms var(--ease);
+  }
   #menu a,
   .pill-nav__name,
   #theme-toggle { transition: background-color 120ms var(--ease), color 120ms var(--ease); }
