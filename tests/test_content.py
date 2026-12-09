@@ -73,10 +73,20 @@ def test_nav_has_five_links(open_page):
     assert hrefs == ["#about", "#projects", "#experience", "#stack", "#contact"]
 
 
-def test_hidden_social_placeholders(open_page):
+def test_social_links(open_page):
     p = open_page()
-    for key in ("instagram", "x"):
-        assert p.locator(f'li[data-todo="{key}"]').is_hidden()
+    ig = p.locator('ul.social a[data-social="instagram"]')
+    assert ig.is_visible()
+    assert ig.get_attribute("href") == "https://www.instagram.com/tiagov_0/"
+    assert p.locator('li[data-todo="instagram"]').count() == 0
+    # X stays a hidden placeholder until the handle is provided
+    assert p.locator('li[data-todo="x"]').is_hidden()
+
+
+def test_alltrack_lists_planned_stack(open_page):
+    text = open_page(js=False).locator("#alltrack-detail").inner_text()
+    assert "Expo (React Native), Expo Router, TypeScript, Jest" in text
+    assert "Planned:" in text and "Zustand" in text and "SQLite" in text
 
 
 def test_no_js_everything_readable(open_page):   # Review Focus 1

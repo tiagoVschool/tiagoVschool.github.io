@@ -50,5 +50,6 @@ size. The original `tiago.jpg` is never loaded by the page.
 **Swap the resume PDF.** Replace `assets/Tiago_Vieira_Resume.pdf`, keeping the same file
 name. Both download links point to it.
 
-**Fill in the social handles.** In the footer's `ul.social`, set the Instagram or X link's
-`href` to the profile, then remove `hidden` and `data-todo` from its `<li>`.
+**Fill in the X handle.** In the footer's `ul.social`, set the X link's `href` to the
+profile, then remove `hidden` and `data-todo` from its `<li>`. Then update the X line in
+`tests/test_content.py::test_social_links` to match.
