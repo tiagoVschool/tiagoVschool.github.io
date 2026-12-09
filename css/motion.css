@@ -1,0 +1,50 @@
+/* Motion: one-time reveals. js/reveal.js adds .is-revealed once, and that plays the
+   reveal. Elements wait hidden only with JS and only when motion is welcome; under
+   prefers-reduced-motion: reduce nothing here applies, so nothing hides or moves.
+   Revealed elements end in their plain style (no clip, no dash), so nothing stays clipped.
+     mask: headlines slide up from behind a mask line (600 ms)
+     wipe: photos uncover left to right (700 ms)
+     draw: strokes draw themselves (timeline 700 ms, skyline 1600 ms in all)
+   The intro doesn't wait for a scroll: it plays on load, from CSS alone, in 400 ms. */
+
+@keyframes reveal-mask {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(0.4em); }
+  /* Open past the bottom edge: descenders hang below a line-height: 1 box, and
+     inset(0) would clip them until the animation ends, then pop them in. */
+  to   { clip-path: inset(0 0 -0.3em 0); transform: none; }
+}
+@keyframes reveal-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0); }
+}
+/* Paths carry pathLength="1". The gap is twice the path, so while hidden no sliver of
+   the next dash lands on a path's end (with round caps, a stray dot). */
+@keyframes reveal-draw {
+  from { stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+  to   { stroke-dasharray: 1 2; stroke-dashoffset: 0; }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {   /* screen: a printout shows everything */
+  /* Waiting for the scroll. Invisible rather than clipped: Chrome's IntersectionObserver
+     counts an element's own clip-path, so a clipped element never reaches the threshold.
+     Each reveal then starts fully clipped, so there is no fade. */
+  .js :is([data-reveal="mask"], [data-reveal="wipe"]):not(.intro *, .is-revealed) { opacity: 0; }
+  .js [data-reveal="draw"]:not(.is-revealed) path { stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+
+  /* Revealed: plays once. backwards keeps each piece hidden through its delay. */
+  .js [data-reveal="mask"].is-revealed:not(.intro *) { animation: reveal-mask 600ms var(--ease) backwards; }
+  .js [data-reveal="wipe"].is-revealed:not(.intro *) { animation: reveal-wipe 700ms var(--ease) backwards; }
+  .js [data-reveal="draw"].is-revealed path { animation: reveal-draw 700ms var(--ease) backwards; }
+
+  /* The skyline sketches left to right: each group starts at its --d (0-600 ms, by its
+     x position) and draws for 1000 ms. The ground line spans the full 1600 ms. */
+  .js .skyline.is-revealed path {
+    animation-duration: 1000ms;
+    animation-delay: var(--d, 0ms);
+  }
+  .js .skyline.is-revealed .skyline__ground { animation-duration: 1600ms; animation-delay: 0ms; }
+
+  /* The intro, on load: 400 ms, no delay (Doherty). */
+  .js .intro [data-reveal="mask"] { animation: reveal-mask 400ms var(--ease) backwards; }
+  .js .intro [data-reveal="wipe"] { animation: reveal-wipe 400ms var(--ease) backwards; }
+}

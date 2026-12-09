@@ -1,0 +1,54 @@
+# Tiago Vieira
+
+The personal resume site of Tiago Vieira, a computer science student at Northeastern
+University: projects, experience, skills and contact links on one page. It lives at
+<https://tiagovschool.github.io/>.
+
+It is plain HTML, CSS and JavaScript with no build step. `index.html` holds all the
+content, and the page works with JavaScript turned off.
+
+## Run it locally
+
+From this folder:
+
+```
+python -m http.server
+```
+
+Then open <http://localhost:8000>. Opening `index.html` straight from disk won't run the
+scripts, so use the server.
+
+## Run the tests
+
+The tests drive Chromium with pytest and Playwright (both need to be installed, plus
+Playwright's Chromium):
+
+```
+python -m pytest tests -q
+```
+
+## Routine edits
+
+**Add a project.** In `index.html`, copy an `<article class="project">` block inside
+`.project-row` and edit the copy. Give it its own slug in five places: `data-project`, the
+folder button's `aria-controls`, the detail's `id`, the close button's `aria-label` and the
+h3's `id`. The comment above the first project lists them. A project with no public code simply has no GitHub link. Then add the slug to the list in
+`tests/test_content.py` (`test_projects_order_and_links`).
+
+**Add a timeline entry.** Copy an `<li class="timeline__item">` in `ol.timeline`. Newest goes
+first. Jobs use `timeline__item timeline__item--compact`; the education card is full-size. The
+line adjusts itself for 2 to 8 entries.
+
+**Recognition.** The "High school recognition." section (`section#recognition`) is a school
+line plus the awards list; edit both in `index.html`.
+
+**Swap the photo.** Put the new photo at `assets/tiago.jpg`, run
+`python scripts/make_assets.py` to write `assets/tiago.webp` and `assets/og.png`, then set
+`width` and `height` on both photo `<img>` tags in `index.html` to the new `tiago.webp`
+size. The original `tiago.jpg` is never loaded by the page.
+
+**Swap the resume PDF.** Replace `assets/Tiago_Vieira_Resume.pdf`, keeping the same file
+name. Both download links point to it.
+
+**Fill in the social handles.** In the footer's `ul.social`, set the Instagram or X link's
+`href` to the profile, then remove `hidden` and `data-todo` from its `<li>`.

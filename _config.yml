@@ -1,0 +1,8 @@
+# GitHub Pages builds the site with Jekyll and publishes every tracked file it isn't told
+# to skip. These are for working on the site, not part of it.
+exclude:
+  - tests/
+  - scripts/
+  - docs/
+  - README.md
+  - .gitignore

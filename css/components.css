@@ -1,0 +1,599 @@
+/* Components: self-contained pieces and their skin. Where the pill nav sits and
+   which of its parts show at each width is placement, so that lives in layout.css. */
+
+/* ---------- Skip link: the first Tab stop, off screen until focused ---------- */
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+  text-decoration: none;
+  translate: 0 calc(-100% - 24px);
+}
+.skip-link:focus { translate: none; }
+
+/* ---------- Pill nav ---------- */
+
+.pill-nav {
+  column-gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  /* Opaque enough that the muted links keep 4.5:1 over white or black behind the pill. */
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  font-size: 0.875rem;
+}
+.pill-nav__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 14px 10px;
+  border-radius: 22px;
+  font: 800 0.9375rem/1 var(--font-display);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+#theme-toggle,
+#menu-toggle {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Stacked icons: one visible at a time, swapped by a scale + blur crossfade. */
+#theme-toggle,
+#menu-toggle { position: relative; }
+.icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  transform: scale(0.6);
+  filter: blur(4px);
+}
+#menu-toggle .icon { width: 100%; height: 100%; }
+[data-theme="dark"] .icon-moon,
+[data-theme="light"] .icon-sun,
+#menu-toggle[aria-expanded="false"] .icon-dots,
+#menu-toggle[aria-expanded="true"] .icon-close { opacity: 1; transform: none; filter: none; }
+#menu-toggle {
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+}
+#menu {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#menu a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 22px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#menu a:hover,
+.pill-nav__name:hover,
+#theme-toggle:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+
+@media (min-width: 768px) {
+  /* A short rule between the theme toggle and the links. */
+  #menu { margin-left: 4px; padding-left: 5px; }
+  #menu::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 1px;
+    background: var(--line);
+  }
+}
+@media (max-width: 767px) {
+  .project__folder { --tab-w: 112px; }
+  #menu li:first-child { padding-top: 6px; }
+  #menu li:last-child { padding-bottom: 4px; }
+  #menu a { min-height: 48px; padding-inline: 16px; font-size: 1.0625rem; color: var(--text); }
+  .no-js #menu li { padding: 0; }
+  /* Sized so the five links fit two rows beside the name down to 320 px (layout.css --nav-h). */
+  .no-js .pill-nav__name { padding-inline: 12px 4px; }
+  .no-js #menu a { min-height: 44px; padding-inline: 9px; font-size: 0.8125rem; color: var(--muted); }
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font: 500 0.9375rem/1 "Inter", system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover { background: color-mix(in srgb, var(--text) 84%, var(--bg)); }
+
+/* Ghost: the quieter second action, and the footer's link pills. */
+.btn--ghost,
+.resume-link,
+.social a {
+  border: 1px solid color-mix(in srgb, var(--text) 26%, transparent);
+  background: transparent;
+  color: var(--text);
+}
+.btn--ghost:hover,
+.resume-link:hover,
+.social a:hover {
+  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+/* ---------- Badge ---------- */
+
+.project__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding-inline: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink, var(--text)) 32%, transparent);
+  border-radius: 999px;
+  font: 500 0.8125rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  font-variant-caps: all-small-caps;   /* caps look, but the text itself stays as written */
+}
+.project__badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  translate: 0 1px;   /* small caps sit low; centre the dot on them */
+}
+
+/* ---------- Project folder card ----------
+   Layers, back to front: the tab (button background), the back panel (::before),
+   the paper sheets (box-shadows of the front panel, so they peek out above its top
+   edge), the front panel (::after), then the text.
+   Hook for Task 4: raise --paper-lift (e.g. 8px) to slide the papers up. */
+
+.project__folder {
+  --r: 18px;
+  --tab-w: 148px;                /* a length: background-position % would not line up */
+  --tab-h: 22px;
+  --peek: 26px;                  /* back panel showing above the front */
+  --folder-h: clamp(196px, 18.5vw, 240px);
+  --paper-lift: 0px;
+  --ink: var(--text);
+  --folder-back: color-mix(in srgb, var(--text) 8%, var(--bg));
+  --folder-front: color-mix(in srgb, var(--text) 14%, var(--bg));
+  --paper: var(--text);
+  --paper-2: color-mix(in srgb, var(--paper) 68%, var(--folder-back));
+
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--tab-h) var(--peek) minmax(var(--folder-h), auto) auto;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 14px 14px 6px 6px;
+  background:
+    linear-gradient(to top right, var(--folder-back) 50%, transparent calc(50% + 0.5px))
+      var(--tab-w) 0 / calc(var(--tab-h) * 1.5) var(--tab-h) no-repeat,
+    linear-gradient(var(--folder-back) 0 0)
+      0 0 / var(--tab-w) calc(var(--tab-h) + var(--r)) no-repeat;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+[data-theme="light"] .project__folder {   /* dark folders on the light page, like the reference */
+  --ink: var(--bg);
+  --folder-back: color-mix(in srgb, var(--text) 88%, var(--bg));
+  --folder-front: color-mix(in srgb, var(--text) 80%, var(--bg));
+  --paper: var(--surface);
+}
+.project__folder::before {
+  content: "";
+  grid-area: 2 / 1 / 4 / -1;
+  z-index: 0;
+  border-radius: 0 var(--r) var(--r) var(--r);
+  background: var(--folder-back);
+}
+.project__folder::after {
+  content: "";
+  grid-area: 3 / 1 / 4 / -1;
+  z-index: 1;
+  border-radius: var(--r);
+  background: linear-gradient(color-mix(in srgb, var(--ink) 5%, var(--folder-front)), var(--folder-front) 45%);
+  /* A shadow shows (y offset - spread) px above the front: 16 px white, 22 px grey,
+     both under the back panel's top edge so the tab stays clear. */
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 10%, transparent),
+    0 calc(-38px - var(--paper-lift)) 0 -22px var(--paper),
+    10px calc(-60px - var(--paper-lift)) 0 -38px var(--paper-2);
+}
+.project__folder > span { z-index: 2; }
+.project__badge {
+  grid-area: 3 / 1;
+  align-self: start;
+  justify-self: start;
+  margin: 18px 0 0 20px;
+}
+.project__name {
+  grid-area: 3 / 1;
+  align-self: end;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px 16px 22px;
+  font: 800 clamp(1.5rem, 2.4vw, 2.125rem)/1.05 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.project__name::after {   /* the small square ↗ at the bottom-right of the folder */
+  content: "↗";
+  content: "↗" / "";
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--folder-front);
+  font: 500 1.125rem/1 "Inter", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.project__summary {
+  grid-area: 4 / 1;
+  padding: 14px 4px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Project detail (static look; Task 4 turns it into the open panel) ---------- */
+
+.project__detail {
+  position: relative;
+  margin-top: 20px;
+  padding: clamp(22px, 2.6vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.project__detail h3 {
+  margin-bottom: 12px;
+  padding-right: 52px;
+  color: var(--text);
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+}
+/* A title with a badge beside it (AllTrack); the badge drops under the name when space runs out. */
+.project__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding-right: 52px;   /* clear of the close button */
+}
+.project__title h3 { margin: 0; padding: 0; }
+.project__title .project__badge { align-self: center; margin: 0; color: var(--text); }
+.project__detail p + p { margin-top: 10px; }
+.project__detail strong { color: var(--text); font-weight: 500; }
+.project__detail p:last-child { margin-top: 24px; }
+.project__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.project__close:hover { border-color: var(--text); }
+
+/* ---------- Timeline item ---------- */
+
+.timeline__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(22px, 2.4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.timeline__item h3 {
+  color: var(--text);
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.timeline__meta {
+  order: -1;   /* reads as a small date label above the title */
+  margin-bottom: 12px;
+  font: 500 0.8125rem/1.5 var(--font-mono);
+  letter-spacing: 0.08em;
+  font-variant-caps: all-small-caps;
+}
+.timeline__item ul { margin-top: 16px; padding-left: 1.1em; }
+.timeline__item li + li { margin-top: 4px; }
+.timeline__item li::marker { color: color-mix(in srgb, var(--text) 35%, transparent); }
+/* Jobs: a smaller card, title and padding. The node keeps its 30 px offset, so the line still meets it. */
+.timeline__item--compact { padding: 18px clamp(18px, 2vw, 24px); }
+.timeline__item--compact h3 { font-size: clamp(1.0625rem, 1.5vw, 1.25rem); }
+.timeline__item--compact .timeline__meta { margin-bottom: 6px; }
+.timeline__item--compact p:not(.timeline__meta) { margin-top: 10px; font-size: 0.875rem; }
+.timeline__courses { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 0.875rem; }
+.timeline__courses h4 { margin-bottom: 8px; color: var(--text); font: 500 0.8125rem/1.5 var(--font-mono); letter-spacing: 0.08em; font-variant-caps: all-small-caps; }
+.timeline__courses p + p { margin-top: 8px; }
+.timeline__courses strong { color: var(--text); font-weight: 500; }
+.project__when { font: 500 0.8125rem/1.5 var(--font-mono); letter-spacing: 0.08em; font-variant-caps: all-small-caps; }
+
+/* The node on the line: a dot inside a ring. layout.css sets --node-x per side. */
+.timeline__item::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  left: var(--node-x, 0);
+  translate: -50% 0;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--text) 0 3px, var(--bg) 3.5px);
+  box-shadow: 0 0 0 6px var(--bg);   /* clears the line around the node */
+}
+
+/* ---------- Contact links (footer) ---------- */
+
+.email-link {
+  display: inline-block;   /* not flex: flex items would inherit the underline */
+  font: 800 clamp(1.125rem, 4.6vw, 2.125rem)/48px var(--font-display);   /* the full address is long: shrink on phones */
+  overflow-wrap: normal;   /* js/contact.js puts a <wbr> before the "@": the one place it may wrap */
+  letter-spacing: -0.035em;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+  text-decoration-color: color-mix(in srgb, var(--text) 30%, transparent);
+}
+@media (min-width: 768px) {
+  .email-link { font-size: clamp(1.25rem, 2.1vw, 1.5rem); }   /* one line in the footer's third column */
+}
+.email-link:hover { text-decoration-color: var(--text); }
+.email-link::after {   /* inline-block keeps the underline off the arrow */
+  content: "↗";
+  content: "↗" / "";
+  display: inline-block;
+  margin-left: 0.25em;
+  font-weight: 600;
+}
+p:has(> .email-link) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+/* The address as text, for the no-JS page (and when JS fails) only. */
+html:not(.no-js) .email-fallback { display: none; }
+.email-fallback { flex-basis: 100%; color: var(--muted); }
+.copy-email {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.copy-email:hover { border-color: var(--text); }
+.copy-email { position: relative; }   /* stacked copy / check icons reuse the .icon crossfade */
+.copy-email .icon-copy { opacity: 1; transform: none; filter: none; }
+.copy-email.is-success .icon-copy { opacity: 0; transform: scale(0.6); filter: blur(4px); }
+.copy-email.is-success .icon-check { opacity: 1; transform: none; filter: none; }
+:is(.copy-email, .resume-link) .icon-check path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+:is(.copy-email, .resume-link).is-success .icon-check path { stroke-dashoffset: 0; }
+.copy-email.is-success,
+.resume-link.is-success { border-color: var(--text); }
+/* The about button's ↓ crossfades to the same drawn check. */
+.btn__icon { position: relative; flex: none; width: 20px; height: 20px; }
+.resume-link .icon-down { opacity: 1; transform: none; filter: none; }
+.resume-link.is-success .icon-down { opacity: 0; transform: scale(0.6); filter: blur(4px); }
+.resume-link.is-success .icon-check { opacity: 1; transform: none; filter: none; }
+.resume-link:not(.btn).is-success::after { content: "✓"; content: "✓" / ""; color: var(--text); }
+
+.social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 24px 8px;
+  padding: 0;
+  list-style: none;
+}
+.social a,
+.resume-link:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.social a::after { content: "↗"; content: "↗" / ""; color: var(--muted); }
+.resume-link:not(.btn)::after { content: "↓"; content: "↓" / ""; color: var(--muted); }
+
+/* ---------- Footer band: the giant faded wordmark behind the skyline ---------- */
+
+.footer-band {
+  display: grid;
+  overflow: hidden;
+  padding-top: clamp(28px, 5vw, 64px);
+  background: var(--text);
+  color: var(--bg);
+}
+.footer-band > * { grid-area: 1 / 1; }
+.footer-band__word {
+  align-self: end;
+  justify-self: center;
+  font: 800 25vw/0.8 var(--font-display);
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--bg) 7%, var(--text));
+  margin-bottom: 0.8vw;   /* puts the baseline on the skyline's ground line */
+  user-select: none;
+}
+.skyline { position: relative; width: 100%; height: auto; align-self: end; }   /* in front of the word */
+@media (max-width: 767px) {
+  .skyline { stroke-width: 2.8; }   /* the art shrinks with the screen; keep its lines near 1 px */
+}
+
+/* ---------- Interaction timing: quick, and instant under reduced motion ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.copy-email, .resume-link) .icon-check path { transition: stroke-dashoffset 250ms var(--ease); }
+  .resume-link.is-success,
+  .copy-email.is-success { animation: copy-pulse 300ms var(--ease); }
+  .icon { transition: opacity 150ms var(--ease), transform 150ms var(--ease), filter 150ms var(--ease); }
+  #menu a,
+  .pill-nav__name,
+  #theme-toggle { transition: background-color 120ms var(--ease), color 120ms var(--ease); }
+  .btn,
+  .social a,
+  .resume-link,
+  .copy-email,
+  .project__close,
+  .email-link {
+    transition: background-color 180ms var(--ease), border-color 180ms var(--ease),
+      text-decoration-color 180ms var(--ease);
+  }
+}
+
+/* ---------- Phone menu: the pill grows upward into the menu ---------- */
+
+@media (max-width: 767px) {
+  .js .pill-nav.is-open { grid-template-rows: 1fr auto; }
+  .js .pill-nav.is-open #menu { visibility: visible; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .js .pill-nav { transition: grid-template-rows 150ms var(--ease); }
+  .js #menu { transition: visibility 0s linear 150ms; }
+  .js .pill-nav.is-open #menu { transition-delay: 0s; }
+}
+
+/* ---------- Project folders: hover lift, sibling dim, open panel, stage dim ---------- */
+
+@property --paper-lift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+.project__folder:is(:hover, :focus-visible) { --paper-lift: 8px; }
+.project-row:has(.project__folder:is(:hover, :focus-visible)) .project__folder:not(:hover, :focus-visible) {
+  opacity: 0.6;
+}
+.has-open-project .project-row .project__folder { opacity: 1; --paper-lift: 0px; }
+
+.stage-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;                       /* above the pill nav (50), below the open panel */
+  visibility: hidden;
+  opacity: 0;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);   /* the page at ~40 % */
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.has-open-project .stage-dim { visibility: visible; opacity: 1; }
+.has-open-project { overflow: hidden; }
+@media (min-width: 768px) { .has-open-project { scrollbar-gutter: stable; } }
+
+.js .project__detail { display: none; }
+.js .project.is-open .project__detail {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: min(640px, calc(100% - 48px));
+  height: fit-content;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.45);
+}
+
+@media (max-width: 767px) {
+  /* A near-full-width sheet that stops above the bottom pill nav. */
+  .js .project.is-open .project__detail {
+    --sheet-bottom: calc(var(--nav-h) + var(--nav-gap) + 12px + env(safe-area-inset-bottom, 0px));
+    inset: auto 12px var(--sheet-bottom) 12px;
+    width: auto;
+    max-height: calc(100dvh - var(--sheet-bottom) - 16px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project__folder { transition: --paper-lift 200ms var(--ease), opacity 200ms var(--ease); }
+  .stage-dim { transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+  .has-open-project .stage-dim { transition-delay: 0s; }
+  ::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
+}
+
+@keyframes copy-pulse { 50% { transform: scale(1.06); } }

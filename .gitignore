@@ -1,0 +1,11 @@
+# build workflow scratch (briefs, reports, review packages)
+.superpowers/
+# python
+__pycache__/
+.pytest_cache/
+# original color photo; the site only loads assets/tiago.webp
+assets/tiago.jpg
+# local editor/preview config
+.claude/
+# design doc and build plan stay private (kept locally)
+docs/
