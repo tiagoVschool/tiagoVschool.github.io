@@ -8,6 +8,17 @@ def test_photo_webp_small():
     assert f.exists() and f.stat().st_size <= 120_000
 
 
+def test_preview_card_is_a_1200x630_jpeg(open_page):
+    f = ROOT / "assets/og.jpg"
+    assert f.exists() and f.stat().st_size <= 300_000
+    assert f.read_bytes()[:3] == b"\xff\xd8\xff"   # JPEG signature
+    assert not (ROOT / "assets/og.png").exists()
+    p = open_page()
+    size = p.evaluate("""() => new Promise(res => { const i = new Image();
+        i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.src = 'assets/og.jpg'; })""")
+    assert size == [1200, 630]
+
+
 def test_meta_tags(open_page):
     p = open_page()
     for sel in ['meta[name="description"]', 'meta[property="og:title"]',
@@ -57,7 +68,8 @@ def test_link_preview_values(open_page):
     assert meta('meta[property="og:title"]') == title
     assert meta('meta[property="og:type"]') == "website"
     assert meta('meta[property="og:url"]') == base
-    assert meta('meta[property="og:image"]') == base + "assets/og.png"
+    assert meta('meta[property="og:image"]') == base + "assets/og.jpg"
+    assert meta('meta[property="og:image:type"]') == "image/jpeg"
     assert meta('meta[property="og:image:width"]') == "1200"
     assert meta('meta[property="og:image:height"]') == "630"
     assert meta('meta[property="og:image:alt"]')

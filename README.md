@@ -43,9 +43,13 @@ line adjusts itself for 2 to 8 entries.
 line plus the awards list; edit both in `index.html`.
 
 **Swap the photo.** Put the new photo at `assets/tiago.jpg`, run
-`python scripts/make_assets.py` to write `assets/tiago.webp` and `assets/og.png`, then set
-`width` and `height` on both photo `<img>` tags in `index.html` to the new `tiago.webp`
-size. The original `tiago.jpg` is never loaded by the page.
+`python scripts/make_assets.py` to write `assets/tiago.webp`, then set `width` and `height`
+on both photo `<img>` tags in `index.html` to the new `tiago.webp` size. The original
+`tiago.jpg` is never loaded by the page.
+
+**Change the link-preview card.** Replace `scripts/og-source.jpg` (any size; it is cropped
+to the centre) and run `python scripts/make_assets.py` to write the 1200×630
+`assets/og.jpg`.
 
 **Swap the resume PDF.** Replace `assets/Tiago_Vieira_Resume.pdf`, keeping the same file
 name. Both download links point to it.
