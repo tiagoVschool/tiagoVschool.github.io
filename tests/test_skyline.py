@@ -95,3 +95,27 @@ def test_phone_swipe_scrolls_and_tap_ripples(open_page):            # Review Foc
     to_footer(p); c = band_centre(p); before = p.evaluate(CHANGE, c)
     p.touchscreen.tap(*c); p.wait_for_timeout(200)
     assert avg_diff(before, p.evaluate(CHANGE, c)) > 5
+
+
+def test_loop_pauses_off_screen_and_when_hidden(open_page):     # Review Focus 5
+    p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); expect(p.locator(BAND)).to_have_attribute("data-state", "paused")
+    assert p.evaluate("window.__skylineLoops") == 0
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    assert p.evaluate("window.__skylineLoops") == 1
+
+def test_sunset_buildings_do_not_flicker_and_boats_hold_still(open_page):
+    p = open_page(); p.click("#theme-toggle"); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    b = p.locator(".footer-band__art").bounding_box()
+    bld = [b["x"] + b["width"] * 0.5, b["y"] + b["height"] * 0.55]                  # mid-skyline buildings
+    sail = [b["x"] + b["width"] * 505 / 2000, b["y"] + b["height"] * (900 - 130) / 909, 2, 2]   # inside the big sail (Task 1 test)
+    a, s0 = p.evaluate(CHANGE, bld), p.evaluate(CHANGE, sail); p.wait_for_timeout(4000)
+    assert avg_diff(a, p.evaluate(CHANGE, bld)) < 0.5
+    assert avg_diff(s0, p.evaluate(CHANGE, sail)) < 0.5
+
+def test_night_has_stars_and_birds(open_page):
+    p = open_page(init_script="Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })()")
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.wait_for_timeout(15000)
+    assert p.evaluate("window.__skylineLife && window.__skylineLife().flocksSeen") >= 1
+    assert p.evaluate("window.__skylineLife().stars") > 0

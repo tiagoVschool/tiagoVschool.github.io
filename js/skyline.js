@@ -3,6 +3,7 @@
 import { pickCols, loadGrid } from "./skyline/grid.js";
 import { drawScene } from "./skyline/scene.js";
 import { createRipple } from "./skyline/ripple.js";
+import { createLife } from "./skyline/life.js";
 
 export function initSkyline() {
   const band = document.querySelector(".footer-band");
@@ -14,8 +15,12 @@ export function initSkyline() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const palette = () => (root.dataset.theme === "light" ? "sunset" : "night");
   const grids = new Map();     // cols -> Grid, so crossing a boundary back and forth fetches once
-  let grid = null, scene = null, ripple = null, loop = 0, token = 0, wanted = 0;   // wanted: the column count last asked for
+  let grid = null, scene = null, ripple = null, life = null, loop = 0, token = 0, wanted = 0;   // wanted: the column count last asked for
+  let last = null;                    // the pointer's last cell, in the current grid's coordinates
+  let inView = false, tabVisible = document.visibilityState === "visible";
+  const active = () => inView && tabVisible;
   window.__skylineLoops = 0;
+  window.__skylineLife = () => ({ stars: life ? life.stars : 0, flocksSeen: life ? life.flocksSeen : 0 });   // test hook
 
   const nightSrc = still.getAttribute("src");
   const syncStill = () => {
@@ -25,9 +30,10 @@ export function initSkyline() {
   syncStill();
 
   const paint = () => { scene = drawScene(grid, palette(), canvas, devicePixelRatio); };
-  const frame = () => {
+  const frame = (t) => {
     const ctx = canvas.getContext("2d");
     ctx.drawImage(scene.composed, 0, 0);
+    life.drawOver(ctx, scene, grid, t);
     ripple.step();
     ripple.drawOver(ctx, scene, grid);
     loop = requestAnimationFrame(frame);
@@ -36,6 +42,16 @@ export function initSkyline() {
     if (loop) return;
     window.__skylineLoops = 1;
     loop = requestAnimationFrame(frame);
+  };
+  // Off screen or tab hidden: stop the loop (and with it all work); resume as the one loop again.
+  const syncPause = () => {
+    if (reduced || !scene) return;
+    if (active()) {
+      if (band.dataset.state === "paused") { band.dataset.state = "running"; startLoop(); }
+    } else if (band.dataset.state === "running") {
+      cancelAnimationFrame(loop); loop = 0; window.__skylineLoops = 0;
+      band.dataset.state = "paused";
+    }
   };
 
   async function show(cols, first) {
@@ -47,10 +63,13 @@ export function initSkyline() {
       if (mine !== token) return;
       grid = grids.get(cols);
       ripple = createRipple(grid.cols, grid.rows);
+      last = null;
       paint();
+      if (!reduced) life = createLife(grid, palette());
       band.dataset.grid = String(cols);
-      band.dataset.state = reduced ? "ready" : "running";
-      if (!reduced) startLoop();
+      if (reduced) band.dataset.state = "ready";
+      else if (active()) { band.dataset.state = "running"; startLoop(); }
+      else band.dataset.state = "paused";
     } catch (error) {
       if (mine !== token) return;
       console.warn("Skyline: keeping the still image.", error);
@@ -60,7 +79,6 @@ export function initSkyline() {
 
   // Pointer: a line of drops from the last cell to this one; a tap makes a bigger splash.
   // Nothing here calls preventDefault, so a swipe over the band still scrolls the page.
-  let last = null;
   const toCell = (e) => {
     const r = canvas.getBoundingClientRect();
     return [Math.floor((e.clientX - r.left) / r.width * grid.cols), Math.floor((e.clientY - r.top) / r.height * grid.rows)];
@@ -88,10 +106,14 @@ export function initSkyline() {
     start();
   }, { rootMargin: "100% 0px" });
   near.observe(band);
+  if (!reduced) {
+    new IntersectionObserver((entries) => { inView = entries[entries.length - 1].isIntersecting; syncPause(); }).observe(band);
+    document.addEventListener("visibilitychange", () => { tabVisible = document.visibilityState === "visible"; syncPause(); });
+  }
 
   new MutationObserver(() => {
     syncStill();
-    if (scene) paint();
+    if (scene) { paint(); if (!reduced) life = createLife(grid, palette()); }
   }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 
   let timer;
