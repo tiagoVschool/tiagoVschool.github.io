@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 
 from helpers import ROOT, email_parts, is_readable
 
-SECTIONS = ["top", "about", "projects", "experience", "recognition", "stack", "contact"]
+SECTIONS = ["top", "about", "projects", "experience", "stack", "contact"]
 USER, DOMAIN = email_parts()
 FALLBACK = f"{USER} [at] {DOMAIN.replace('.', ' [dot] ')}"   # the no-JS address text
 PHONE = re.compile(r"\(?\d{3}\)?[\s.-]?\d{3}[-.\s]\d{4}")
@@ -50,11 +50,10 @@ def test_timeline_jobs_and_no_high_school(open_page):
     assert p.locator(".timeline__item--compact").count() == 3
 
 
-def test_recognition_is_high_school(open_page):
+def test_no_high_school_section(open_page):
     p = open_page()
-    assert p.locator("#recognition h2").inner_text() == "High school recognition."
-    assert "Montville Township High School · 2021 – 2025 · 3.9 GPA" in p.locator("#recognition").inner_text()
-    assert p.locator("#recognition .recognition li").count() == 5
+    assert p.locator("#recognition, .recognition").count() == 0
+    assert "High school" not in p.locator("main").inner_text()
 
 
 def test_stack_columns(open_page):

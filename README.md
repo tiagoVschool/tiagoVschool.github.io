@@ -39,9 +39,6 @@ h3's `id`. The comment above the first project lists them. A project with no pub
 first. Jobs use `timeline__item timeline__item--compact`; the education card is full-size. The
 line adjusts itself for 2 to 8 entries.
 
-**Recognition.** The "High school recognition." section (`section#recognition`) is a school
-line plus the awards list; edit both in `index.html`.
-
 **Swap the photo.** Put the new photo at `assets/tiago.jpg`, run
 `python scripts/make_assets.py` to write `assets/tiago.webp`, then set `width` and `height`
 on both photo `<img>` tags in `index.html` to the new `tiago.webp` size. The original
