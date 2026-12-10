@@ -1,7 +1,7 @@
 // Draws the still scene: every character in its colour on the band's ground, with a soft glow baked in.
 const BG = "#0b0b0b";
 const GLOW = 55;   // percent
-const FONT = (px) => `${px}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+export const FONT = (px) => `${px}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
 
 // Sizes `canvas` to its box (dpr capped at 2), paints the scene onto it, and returns the pieces
 // later layers paint over: { composed, cellW, cellH, fontPx } (cell sizes in CSS px).
@@ -38,6 +38,7 @@ export function drawScene(grid, palette, canvas, dpr) {
   c.drawImage(base, 0, 0);
   c.globalCompositeOperation = "lighter"; c.globalAlpha = GLOW / 100 * 0.9;
   c.drawImage(glow, 0, 0, composed.width, composed.height);
+  c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
 
   canvas.getContext("2d").drawImage(composed, 0, 0);
   return { composed, cellW, cellH, fontPx };

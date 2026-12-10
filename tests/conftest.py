@@ -39,11 +39,13 @@ def open_page(browser, site_url):
     contexts = []
 
     def _open(path="/", width=1280, height=800, js=True,
-              reduced_motion="no-preference", init_script=None):
+              reduced_motion="no-preference", init_script=None, mobile=False):
         ctx = browser.new_context(
             viewport={"width": width, "height": height},
             java_script_enabled=js,
             reduced_motion=reduced_motion,
+            is_mobile=mobile,
+            has_touch=mobile,
         )
         contexts.append(ctx)
         if init_script:

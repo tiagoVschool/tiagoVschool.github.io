@@ -60,3 +60,38 @@ def test_resize_while_the_grid_is_loading_is_honoured(open_page):
     expect(p.locator(BAND)).to_have_attribute("data-grid", "240")
     expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     assert p.evaluate("window.__skylineLoops") == 1
+    p.unroute_all(behavior="ignoreErrors")   # the superseded 320 fetch is still held by `slow` when the test ends
+
+
+CHANGE = """([x, y, w = 80, h = 60]) => { const c = document.querySelector('.footer-band__art'), r = c.getBoundingClientRect(), s = c.width / r.width;
+  return Array.from(c.getContext('2d').getImageData(Math.round((x - r.left) * s - w / 2), Math.round((y - r.top) * s - h / 2), w, h).data); }"""
+def avg_diff(a, b): return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+
+def test_pointer_makes_a_visible_ripple_in_both_themes(open_page):
+    for theme_clicks in (0, 1):
+        p = open_page(width=1280, height=900); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+        for _ in range(theme_clicks): p.click("#theme-toggle"); p.wait_for_timeout(300)
+        b = p.locator(".footer-band__art").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] * 0.4
+        before = p.evaluate(CHANGE, [x, y])
+        peak = 0                                                           # the wave passes and fades, so take the peak while the pointer sweeps
+        for k in range(25):
+            p.mouse.move(x - 120 + k * 10, y); p.wait_for_timeout(16)
+            peak = max(peak, avg_diff(before, p.evaluate(CHANGE, [x, y])))
+        assert peak > 5
+
+def band_centre(p):
+    b = p.locator(".footer-band__art").bounding_box(); return [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2]
+
+def test_phone_swipe_scrolls_and_tap_ripples(open_page):            # Review Focus 4
+    p = open_page(width=375, height=812, mobile=True); to_footer(p)
+    expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    x, y = band_centre(p); y0 = p.evaluate("scrollY")
+    cdp = p.context.new_cdp_session(p)                                                   # a finger drags down over the band
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for k in range(1, 11): cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + k * 30}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    p.wait_for_timeout(300)
+    assert p.evaluate("scrollY") < y0 - 100                                              # ...and the page scrolls up
+    to_footer(p); c = band_centre(p); before = p.evaluate(CHANGE, c)
+    p.touchscreen.tap(*c); p.wait_for_timeout(200)
+    assert avg_diff(before, p.evaluate(CHANGE, c)) > 5
