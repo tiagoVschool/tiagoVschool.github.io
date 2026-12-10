@@ -144,16 +144,18 @@
         <article class="project" data-project="webpage-agent">
           <button class="project__folder" type="button" aria-expanded="false" aria-controls="webpage-agent-detail">
             <span class="project__name">Webpage Agent</span>
-            <span class="project__summary">A command-line browser agent.</span>
+            <span class="project__summary">A browser agent for the terminal and Chrome.</span>
           </button>
           <div class="project__detail" id="webpage-agent-detail">
             <button class="project__close" type="button" aria-label="Close Webpage Agent details">×</button>
             <h3 id="webpage-agent-title">Webpage Agent</h3>
             <p class="project__when">Dec 2026</p>
-            <p>A command-line agent that drives a visible Chromium window toward a goal written in plain English, using Claude through the API.</p>
-            <p>Safety rules in the code mean it never completes a purchase on its own or types card numbers or passwords.</p>
-            <p>Each run is capped at 40 steps and $1.50 in API costs; it tracks total spending and has 120+ automated tests.</p>
-            <p class="project__stack"><strong>Stack:</strong> Python, Playwright, Claude API, pytest</p>
+            <p>An AI agent that works through a website toward a goal written in plain English, using Claude through the API.</p>
+            <p>It runs from the command line in its own browser window, or as a Chrome extension in a side panel on the site you already have open, with your sign-ins.</p>
+            <p>Safety rules in the code mean it never completes a purchase on its own or types card numbers or passwords, and it asks before deleting anything or changing an account.</p>
+            <p>The extension opens no network port: Chrome starts the agent through native messaging, and the API key stays in Windows Credential Manager.</p>
+            <p>Each run is capped at 150 steps and $3.00 in API costs; it tracks total spending and has 340+ automated tests.</p>
+            <p class="project__stack"><strong>Stack:</strong> Python, Playwright, Claude API, JavaScript, Chrome extension (Manifest V3), native messaging, pytest</p>
             <p><a class="btn" href="https://github.com/tiagoVschool/webpage-agent" target="_blank" rel="noopener noreferrer">View on GitHub ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
           </div>
         </article>
