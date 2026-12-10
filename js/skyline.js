@@ -13,7 +13,7 @@ export function initSkyline() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const palette = () => (root.dataset.theme === "light" ? "sunset" : "night");
   const grids = new Map();     // cols -> Grid, so crossing a boundary back and forth fetches once
-  let grid = null, scene = null, loop = 0, token = 0;
+  let grid = null, scene = null, loop = 0, token = 0, wanted = 0;   // wanted: the column count last asked for
   window.__skylineLoops = 0;
 
   const nightSrc = still.getAttribute("src");
@@ -36,6 +36,7 @@ export function initSkyline() {
 
   async function show(cols, first) {
     const mine = ++token;
+    wanted = cols;
     try {
       if (first) band.dataset.state = "loading";
       if (!grids.has(cols)) grids.set(cols, await loadGrid(cols));
@@ -70,10 +71,10 @@ export function initSkyline() {
   addEventListener("resize", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!started || !scene) return;
+      if (!started) return;
       const cols = pickCols(band.clientWidth);
-      if (cols !== grid.cols) show(cols, false);
-      else paint();
+      if (cols !== wanted) show(cols, false);   // also while the first fetch is still in flight
+      else if (scene) paint();
     }, 150);
   });
 }

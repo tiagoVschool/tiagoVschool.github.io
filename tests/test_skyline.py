@@ -50,3 +50,13 @@ def test_load_or_draw_failure_keeps_the_still(open_page):
         to_footer(page); page.wait_for_timeout(1000)
         expect(page.locator(".footer-band__still")).to_be_visible()
         expect(page.locator(BAND)).to_have_attribute("data-state", "still")
+
+def test_resize_while_the_grid_is_loading_is_honoured(open_page):
+    p = open_page(width=1920, height=900)
+    def slow(route): p.wait_for_timeout(800); route.continue_()
+    p.route("**/assets/ascii/skyline-320.json", slow)
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "loading")
+    p.set_viewport_size({"width": 1280, "height": 900})
+    expect(p.locator(BAND)).to_have_attribute("data-grid", "240")
+    expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    assert p.evaluate("window.__skylineLoops") == 1
