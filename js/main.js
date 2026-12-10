@@ -3,11 +3,12 @@ import { initMenu } from "./menu.js";
 import { initProjects } from "./projects.js";
 import { initReveal } from "./reveal.js";
 import { initContact } from "./contact.js";
+import { initSkyline } from "./skyline.js";
 
 // If any part throws while starting, the page falls back to its no-JS form (every JS-only
 // rule is scoped to .js). index.html's inline script does the same if this file never runs.
 let ok = true;
-for (const init of [initTheme, initMenu, initProjects, initReveal, initContact]) {
+for (const init of [initTheme, initMenu, initProjects, initReveal, initContact, initSkyline]) {
   try {
     init();
   } catch (error) {

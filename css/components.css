@@ -507,30 +507,21 @@ html:not(.no-js) .email-fallback { display: none; }
   .social .social__label { max-width: none; margin-left: 8px; padding-right: 7px; opacity: 1; }
 }
 
-/* ---------- Footer band: the giant faded wordmark behind the skyline ---------- */
+/* ---------- Footer band: the ASCII skyline ---------- */
 
+/* The height is fixed by the ratio before anything loads, so the canvas taking over never shifts the page. */
 .footer-band {
-  display: grid;
+  position: relative;
   overflow: hidden;
-  padding-top: clamp(28px, 5vw, 64px);
-  background: var(--text);
-  color: var(--bg);
+  aspect-ratio: 2000 / 909;
+  background: #0b0b0b;   /* the same in both themes */
+  touch-action: pan-y;
 }
-.footer-band > * { grid-area: 1 / 1; }
-.footer-band__word {
-  align-self: end;
-  justify-self: center;
-  font: 800 25vw/0.8 var(--font-display);
-  letter-spacing: -0.065em;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--bg) 7%, var(--text));
-  margin-bottom: 0.8vw;   /* puts the baseline on the skyline's ground line */
-  user-select: none;
-}
-.skyline { position: relative; width: 100%; height: auto; align-self: end; }   /* in front of the word */
-@media (max-width: 767px) {
-  .skyline { stroke-width: 2.8; }   /* the art shrinks with the screen; keep its lines near 1 px */
-}
+.footer-band__still,
+.footer-band__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.footer-band__still { object-fit: cover; }
+/* Once the canvas has drawn, the still stays in the page but is out of sight. */
+.footer-band:is([data-state="ready"], [data-state="running"], [data-state="paused"]) .footer-band__still { visibility: hidden; }
 
 /* ---------- Interaction timing: quick, and instant under reduced motion ---------- */
 

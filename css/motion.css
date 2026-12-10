@@ -4,7 +4,7 @@
    Revealed elements end in their plain style (no clip, no dash), so nothing stays clipped.
      mask: headlines slide up from behind a mask line (600 ms)
      wipe: photos uncover left to right (700 ms)
-     draw: strokes draw themselves (timeline 700 ms, skyline 1600 ms in all)
+     draw: strokes draw themselves (timeline 700 ms)
    The intro doesn't wait for a scroll: it plays on load, from CSS alone, in 400 ms. */
 
 @keyframes reveal-mask {
@@ -35,14 +35,6 @@
   .js [data-reveal="mask"].is-revealed:not(.intro *) { animation: reveal-mask 600ms var(--ease) backwards; }
   .js [data-reveal="wipe"].is-revealed:not(.intro *) { animation: reveal-wipe 700ms var(--ease) backwards; }
   .js [data-reveal="draw"].is-revealed path { animation: reveal-draw 700ms var(--ease) backwards; }
-
-  /* The skyline sketches left to right: each group starts at its --d (0-600 ms, by its
-     x position) and draws for 1000 ms. The ground line spans the full 1600 ms. */
-  .js .skyline.is-revealed path {
-    animation-duration: 1000ms;
-    animation-delay: var(--d, 0ms);
-  }
-  .js .skyline.is-revealed .skyline__ground { animation-duration: 1600ms; animation-delay: 0ms; }
 
   /* The intro, on load: 400 ms, no delay (Doherty). */
   .js .intro [data-reveal="mask"] { animation: reveal-mask 400ms var(--ease) backwards; }

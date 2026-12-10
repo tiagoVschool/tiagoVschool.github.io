@@ -1,4 +1,4 @@
-"""Task 5: mask reveals, the timeline line and the skyline."""
+"""Task 5: mask reveals and the timeline line."""
 import re
 
 from playwright.sync_api import expect

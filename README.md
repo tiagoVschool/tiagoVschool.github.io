@@ -51,6 +51,10 @@ on both photo `<img>` tags in `index.html` to the new `tiago.webp` size. The ori
 to the centre) and run `python scripts/make_assets.py` to write the 1200×630
 `assets/og.jpg`.
 
+**Change the footer art.** The footer's animated ASCII skyline is built from
+`scripts/boston-clean.jpg`. Replace that image and run `python scripts/make_ascii.py`
+to rewrite the grids and fallback stills in `assets/ascii/`.
+
 **Swap the resume PDF.** Replace `assets/Tiago_Vieira_Resume.pdf`, keeping the same file
 name. Both download links point to it.
 
