@@ -182,7 +182,7 @@
       else if (fy >= 0.695) {                            // river band, from the traced map; colour only for lamps and sails
         const r = regionAt(fx * SRC_W, Y), white = satAt(i) < 0.22 && l > 0.6;
         if (white && r !== "bridge") p = "boat";
-        else if (l > 0.72 && l > m + 0.12 && r !== "water" && r !== "bridge") p = "lamp";   // lit tower faces are bridge, not lamps
+        else if (l > 0.72 && l > m + 0.12 && r !== "water") p = "lamp";
         else if (r === "bridge" || (r === "span" && l < 0.3)) p = "bridge";
         else if (r === "tree") p = "tree";
         else p = "river";

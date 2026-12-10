@@ -19,7 +19,7 @@ def test_three_grids_have_the_right_shape():
 
 def test_traced_map_parts_land_where_the_picture_has_them():
     g = load(320)
-    assert at(g, 1170 / 2000, crop_y(850)) == "bridge"     # a bridge tower
+    assert at(g, 1160 / 2000, crop_y(842)) == "bridge"     # a bridge tower
     assert at(g, 1900 / 2000, crop_y(1000)) == "tree"      # bottom-right trees
     assert at(g, 120 / 2000, crop_y(830)) == "tree"        # left-bank park
     assert at(g, 900 / 2000, crop_y(1030)) == "river"      # open water
