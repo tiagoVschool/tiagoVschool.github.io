@@ -1,13 +1,15 @@
 """Regenerate the footer's ASCII skyline assets from scripts/boston-clean.jpg:
 
-- assets/ascii/skyline-{160,240,320}.json: precomputed character grids (characters, parts, night and sunset colours)
-- assets/ascii/skyline-night.webp, skyline-sunset.webp: 1600x727 still fallbacks, drawn from the 320 grid
+- assets/ascii/skyline-{160,240,360,540}.json: precomputed character grids (characters, parts, night and sunset colours)
+- assets/ascii/skyline-night.webp, skyline-sunset.webp: 1600x727 still fallbacks, drawn from the 360 grid
 
 Run from anywhere:  python scripts/make_ascii.py
 The conversion itself is scripts/ascii_core.js, run inside the project venv's Playwright Chromium. Idempotent.
-A WebP over the 120 KB budget is re-encoded at a lower quality until it fits.
+A WebP over the 120 KB budget is re-encoded at a lower quality until it fits. Each grid's gzipped size is
+printed against its budget (120 KB; 220 KB for the 540 grid), and a grid over it is flagged.
 """
 import base64
+import gzip
 import json
 from pathlib import Path
 
@@ -15,7 +17,9 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/ascii"
-COLS = (160, 240, 320)
+COLS = (160, 240, 360, 540)
+GRID_BUDGET = {160: 120_000, 240: 120_000, 360: 120_000, 540: 220_000}   # gzipped bytes
+STILL_COLS = 360
 STILL_W, STILL_H = 1600, 727
 WEBP_BUDGET = 120_000
 
@@ -33,12 +37,14 @@ def main():
             grids[cols] = page.evaluate("([src, cols]) => convert(src, cols)", [src, cols])
             path = OUT / f"skyline-{cols}.json"
             path.write_text(json.dumps(grids[cols], separators=(",", ":")), encoding="utf-8")
-            g = grids[cols]
-            print(f"{path.relative_to(ROOT)} {g['cols']}x{g['rows']} cellRatio {g['cellRatio']}")
+            g, gz = grids[cols], len(gzip.compress(path.read_bytes()))
+            over = "  OVER BUDGET" if gz > GRID_BUDGET[cols] else ""
+            print(f"{path.relative_to(ROOT).as_posix()} {g['cols']}x{g['rows']} cellRatio {g['cellRatio']} "
+                  f"{gz} B gzipped (budget {GRID_BUDGET[cols]}){over}")
         for palette in ("night", "sunset"):
             def encode(q):
                 return base64.b64decode(page.evaluate(
-                    "([g, pal, w, h, q]) => renderStill(g, pal, w, h, q)", [grids[320], palette, STILL_W, STILL_H, q]))
+                    "([g, pal, w, h, q]) => renderStill(g, pal, w, h, q)", [grids[STILL_COLS], palette, STILL_W, STILL_H, q]))
 
             quality, data = 0.8, encode(0.8)
             if len(data) > WEBP_BUDGET:                # highest quality (to 0.01) that fits the budget

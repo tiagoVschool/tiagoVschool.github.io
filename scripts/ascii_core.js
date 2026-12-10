@@ -115,10 +115,17 @@
     o.drawImage(img, 0, CROP_Y, SRC_W, CROP_H, 0, 0, W, H);
     const px = o.getImageData(0, 0, W, H).data;
 
-    // brightness, stretched to the picture's own 2nd-98th percentile
+    // brightness, stretched to the 2nd-98th percentile of the WHOLE picture, as the demo does: it grids the
+    // uncropped picture, so its percentiles include the dark sky above the band and the river below it
+    const luma = (d, q) => (0.2126 * d[q * 4] + 0.7152 * d[q * 4 + 1] + 0.0722 * d[q * 4 + 2]) / 255;
     const L = new Float32Array(W * H);
-    for (let k = 0; k < L.length; k++) L[k] = (0.2126 * px[k * 4] + 0.7152 * px[k * 4 + 1] + 0.0722 * px[k * 4 + 2]) / 255;
-    const s = L.filter((_, k) => k % 7 === 0).sort();
+    for (let k = 0; k < L.length; k++) L[k] = luma(px, k);
+    const fullH = Math.round(cols * cellRatio * SRC_H / SRC_W) * SY;   // the demo's sample height for the whole picture
+    const whole = document.createElement("canvas"); whole.width = W; whole.height = fullH;
+    const wc = whole.getContext("2d", { willReadFrequently: true });
+    wc.drawImage(img, 0, 0, W, fullH);
+    const wp = wc.getImageData(0, 0, W, fullH).data;
+    const s = Float32Array.from({ length: Math.ceil(W * fullH / 7) }, (_, j) => luma(wp, j * 7)).sort();
     const lo = s[Math.floor(s.length * 0.02)], hi = s[Math.floor(s.length * 0.98)];
     const gain = 0.6 + (CONTRAST / 100) * 2.4;
 
@@ -143,15 +150,18 @@
       C[i] = nearest(v, T);
     }
 
-    // our own name, in the sky between the towers (TAG 2); drawn in source pixels scaled to the sample grid
+    // our own name, in the sky between the towers (TAG 2), drawn on the sample grid like the demo's drawName.
+    // A sample is not square in source pixels (it is 1.5 x cellRatio, about 0.84, as wide as it is tall), and
+    // the demo sizes the name as a fraction of the sample canvas HEIGHT, so the size and baseline take the
+    // vertical scale and only x takes the horizontal one.
     const TAG = new Uint8Array(n);
     {
-      const sc = W / SRC_W;
+      const sx = W / SRC_W, sy = H / CROP_H;             // sample px per source px, across and down
       o.fillStyle = "#fff"; o.fillRect(0, 0, W, H);
       o.fillStyle = "#000";
-      o.font = `800 ${NAME.size * sc}px "Arial Black", Arial, sans-serif`;
+      o.font = `800 ${Math.round(NAME.size * sy)}px "Arial Black", Arial, sans-serif`;
       o.textAlign = "center"; o.textBaseline = "alphabetic";
-      o.fillText(NAME.text, NAME.x * sc, (NAME.baseline - CROP_Y) * sc);
+      o.fillText(NAME.text, NAME.x * sx, (NAME.baseline - CROP_Y) * sy);
       const np = o.getImageData(0, 0, W, H).data;
       for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
         const v = new Float32Array(SX * SY); let cov = 0;

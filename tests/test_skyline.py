@@ -9,7 +9,7 @@ def test_nothing_loads_until_the_footer_nears(open_page):
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
 
 def test_grid_choice_by_width(open_page):
-    for w, cols in ((1920, "320"), (1280, "240"), (375, "160")):
+    for w, cols in ((1920, "540"), (1280, "360"), (375, "160")):
         p = open_page(width=w, height=900); to_footer(p)
         expect(p.locator(BAND)).to_have_attribute("data-grid", cols)
 
@@ -30,8 +30,8 @@ def test_theme_switch_recolours_without_refetch(open_page):     # Review Focus 3
     assert requests(p, ".json") == n and p.evaluate("window.__skylineLoops") == 1
 
 def test_resize_across_boundary_switches_grid_once(open_page):  # Review Focus 2
-    p = open_page(width=1920, height=900); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-grid", "320")
-    p.set_viewport_size({"width": 1280, "height": 900}); expect(p.locator(BAND)).to_have_attribute("data-grid", "240")
+    p = open_page(width=1920, height=900); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-grid", "540")
+    p.set_viewport_size({"width": 1280, "height": 900}); expect(p.locator(BAND)).to_have_attribute("data-grid", "360")
     assert p.evaluate("window.__skylineLoops") == 1
 
 def test_reduced_motion_draws_once(open_page):
@@ -54,13 +54,13 @@ def test_load_or_draw_failure_keeps_the_still(open_page):
 def test_resize_while_the_grid_is_loading_is_honoured(open_page):
     p = open_page(width=1920, height=900)
     def slow(route): p.wait_for_timeout(800); route.continue_()
-    p.route("**/assets/ascii/skyline-320.json", slow)
+    p.route("**/assets/ascii/skyline-540.json", slow)
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "loading")
     p.set_viewport_size({"width": 1280, "height": 900})
-    expect(p.locator(BAND)).to_have_attribute("data-grid", "240")
+    expect(p.locator(BAND)).to_have_attribute("data-grid", "360")
     expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     assert p.evaluate("window.__skylineLoops") == 1
-    p.unroute_all(behavior="ignoreErrors")   # the superseded 320 fetch is still held by `slow` when the test ends
+    p.unroute_all(behavior="ignoreErrors")   # the superseded 540 fetch is still held by `slow` when the test ends
 
 
 CHANGE = """([x, y, w = 80, h = 60]) => { const c = document.querySelector('.footer-band__art'), r = c.getBoundingClientRect(), s = c.width / r.width;

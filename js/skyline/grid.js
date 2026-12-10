@@ -1,6 +1,6 @@
 // Picks which precomputed character grid fits the band, then fetches and decodes it.
-const COLUMNS = [320, 240, 160];
-const MIN_CHAR_PX = 4.5;   // the widest grid that still gives each character this many CSS pixels
+const COLUMNS = [540, 360, 240, 160];
+const MIN_CHAR_PX = 3.0;   // the widest grid that still gives each character this many CSS pixels (the demo's 6 px font is ~3.5)
 
 export function pickCols(widthCss) {
   return COLUMNS.find((cols) => widthCss / cols >= MIN_CHAR_PX) ?? 160;
