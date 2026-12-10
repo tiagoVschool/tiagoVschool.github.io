@@ -22,7 +22,9 @@ def test_hero_has_at_most_two_buttons(open_page):   # Hick's law
 
 def test_projects_order_and_links(open_page):
     p = open_page()
-    assert p.eval_on_selector_all("article.project", "els => els.map(e => e.dataset.project)") == ["alltrack", "readiness-coach", "webpage-agent"]
+    assert p.eval_on_selector_all("article.project", "els => els.map(e => e.dataset.project)") == ["alltrack", "webpage-agent", "readiness-coach"]
+    pitch = p.locator(".about__pitch").inner_text()
+    assert "AllTrack, Webpage Agent and" in pitch and "browser agent" not in pitch
     assert p.locator('[data-project="alltrack"] a[href="https://github.com/tiagoVschool/alltrack"]').count() == 1
     assert p.locator('[data-project="webpage-agent"] a[href="https://github.com/tiagoVschool/webpage-agent"]').count() == 1
     assert "In development" in p.locator('[data-project="alltrack"]').inner_text()
