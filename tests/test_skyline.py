@@ -1,3 +1,6 @@
+import base64
+import json
+from pathlib import Path
 from playwright.sync_api import expect
 BAND = ".footer-band"
 def to_footer(p): p.evaluate("document.querySelector('.footer-band').scrollIntoView({block:'center', behavior:'instant'})")
@@ -6,7 +9,9 @@ def requests(p, part): return p.evaluate(f"performance.getEntriesByType('resourc
 def test_nothing_loads_until_the_footer_nears(open_page):
     p = open_page()
     assert requests(p, ".json") == 0            # no grid at page load (the still .webp is lazy and may load)
+    assert requests(p, "js/skyline/") == 0      # nor the drawing modules: only js/skyline.js loads with the page
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    assert requests(p, "js/skyline/") == 4      # grid, scene, ripple, life
 
 def test_grid_choice_by_width(open_page):
     for w, cols in ((1920, "540"), (1280, "360"), (375, "160")):
@@ -24,10 +29,34 @@ def test_fast_scroll_past_footer_no_errors_no_shift(open_page):  # Review Focus 
     assert abs(p.locator(BAND).bounding_box()["height"] - h0) < 1
     assert abs(p.locator(BAND).bounding_box()["width"] / h0 - 2000 / 909) < 0.02
 
+SUM = "() => { const c = document.querySelector('.footer-band__art'); let t = 0; for (const v of c.getContext('2d').getImageData(0, 0, c.width, c.height).data) t += v; return t; }"
+
 def test_theme_switch_recolours_without_refetch(open_page):     # Review Focus 3
     p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
-    n = requests(p, ".json"); p.click("#theme-toggle"); p.wait_for_timeout(300)
+    n = requests(p, ".json"); night = p.evaluate(SUM); p.click("#theme-toggle")
+    p.wait_for_function("window.__skylineDraws === 2")           # the sunset scene is drawn after the click, not inside it
+    p.wait_for_timeout(200)
     assert requests(p, ".json") == n and p.evaluate("window.__skylineLoops") == 1
+    assert abs(p.evaluate(SUM) - night) / night > 0.2            # the canvas really changed colour
+    assert p.get_attribute(".footer-band__still", "src").endswith("skyline-sunset.webp")
+
+def test_second_toggle_back_swaps_a_cached_scene(open_page):
+    p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.click("#theme-toggle"); p.wait_for_function("window.__skylineDraws === 2")
+    p.click("#theme-toggle"); p.wait_for_timeout(500)
+    assert p.evaluate("window.__skylineDraws") == 2              # night came from the cache
+    assert p.evaluate("window.__skylineLoops") == 1
+
+def test_theme_click_off_screen_causes_no_long_task_and_repaints_on_return(open_page):
+    p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); expect(p.locator(BAND)).to_have_attribute("data-state", "paused")
+    p.evaluate("window.__lt = []; window.__obs = new PerformanceObserver((l) => window.__lt.push(...l.getEntries().map((e) => e.duration))); window.__obs.observe({type: 'longtask'})")
+    p.click("#theme-toggle"); p.wait_for_timeout(600)
+    p.evaluate("window.__lt.push(...window.__obs.takeRecords().map((e) => e.duration))")
+    assert p.evaluate("window.__lt") == []
+    assert p.evaluate("window.__skylineDraws") == 1              # nothing redrawn while paused
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    assert p.evaluate("window.__skylineDraws") == 2              # drawn on resume
 
 def test_resize_across_boundary_switches_grid_once(open_page):  # Review Focus 2
     p = open_page(width=1920, height=900); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-grid", "540")
@@ -42,6 +71,7 @@ def test_reduced_motion_draws_once(open_page):
 def test_no_js_shows_the_still(open_page):
     p = open_page(js=False); to_footer(p)
     expect(p.locator(".footer-band__still")).to_be_visible()
+    p.wait_for_function("document.querySelector('.footer-band__still').naturalWidth > 0")   # the image really loaded
 
 def test_load_or_draw_failure_keeps_the_still(open_page):
     p = open_page(); p.route("**/assets/ascii/*.json", lambda r: r.abort())
@@ -50,6 +80,28 @@ def test_load_or_draw_failure_keeps_the_still(open_page):
         to_footer(page); page.wait_for_timeout(1000)
         expect(page.locator(".footer-band__still")).to_be_visible()
         expect(page.locator(BAND)).to_have_attribute("data-state", "still")
+
+def test_failed_module_import_keeps_the_still_and_warns(open_page):
+    p = open_page(); warnings = []
+    p.on("console", lambda m: m.type == "warning" and warnings.append(m.text))
+    p.route("**/js/skyline/*.js", lambda r: r.abort())
+    to_footer(p); p.wait_for_timeout(1000)
+    expect(p.locator(".footer-band__still")).to_be_visible()
+    expect(p.locator(BAND)).to_have_attribute("data-state", "still")
+    assert any("Skyline" in w for w in warnings)
+
+def test_resize_at_the_same_width_retries_after_a_failed_fetch(open_page):
+    p = open_page(width=1920, height=900); p.route("**/assets/ascii/*.json", lambda r: r.abort())
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "still")
+    p.unroute("**/assets/ascii/*.json")
+    p.set_viewport_size({"width": 1800, "height": 900})          # still the 540 grid
+    expect(p.locator(BAND)).to_have_attribute("data-state", "running"); expect(p.locator(BAND)).to_have_attribute("data-grid", "540")
+
+def test_resize_that_leaves_the_band_size_alone_does_not_redraw(open_page):
+    p = open_page(width=1280, height=900); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.set_viewport_size({"width": 1280, "height": 700}); p.wait_for_timeout(500)
+    assert p.evaluate("window.__skylineDraws") == 1
+    p.set_viewport_size({"width": 1200, "height": 700}); p.wait_for_function("window.__skylineDraws === 2")
 
 def test_resize_while_the_grid_is_loading_is_honoured(open_page):
     p = open_page(width=1920, height=900)
@@ -92,6 +144,7 @@ def test_phone_swipe_scrolls_and_tap_ripples(open_page):            # Review Foc
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     p.wait_for_timeout(300)
     assert p.evaluate("scrollY") < y0 - 100                                              # ...and the page scrolls up
+    assert p.evaluate("getComputedStyle(document.querySelector('.footer-band')).touchAction") == "pan-y pinch-zoom"
     to_footer(p); c = band_centre(p); before = p.evaluate(CHANGE, c)
     p.touchscreen.tap(*c); p.wait_for_timeout(200)
     assert avg_diff(before, p.evaluate(CHANGE, c)) > 5
@@ -103,19 +156,47 @@ def test_loop_pauses_off_screen_and_when_hidden(open_page):     # Review Focus 5
     assert p.evaluate("window.__skylineLoops") == 0
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     assert p.evaluate("window.__skylineLoops") == 1
+    hide = lambda v: p.evaluate("(v) => { Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => v}); document.dispatchEvent(new Event('visibilitychange')); }", v)
+    hide("hidden"); expect(p.locator(BAND)).to_have_attribute("data-state", "paused")
+    assert p.evaluate("window.__skylineLoops") == 0
+    hide("visible"); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    assert p.evaluate("window.__skylineLoops") == 1
+
+def boat_and_river_cells():
+    """A boat cell in the swaying rows (centre of its run) and a river cell in the same row, as (col, row), (col, row), grid size."""
+    d = json.loads((Path(__file__).parent.parent / "assets/ascii/skyline-360.json").read_text())
+    parts, names, cols, rows = base64.b64decode(d["parts"]), d["partNames"], d["cols"], d["rows"]
+    boat, river = names.index("boat"), names.index("river")
+    for y in range(d["waterRow"], rows):
+        x = 0
+        while x < cols:
+            if parts[y * cols + x] != boat: x += 1; continue
+            e = x
+            while e < cols and parts[y * cols + e] == boat: e += 1
+            if e - x >= 3 and d["chars"][y * cols + (x + e) // 2] != " ":
+                for rx in range(cols):
+                    if abs(rx - (x + e) // 2) > 8 and parts[y * cols + rx] == river and d["chars"][y * cols + rx] != " ":
+                        return ((x + e) // 2, y), (rx, y), cols, rows
+            x = e
+    raise AssertionError("no boat run in the swaying rows")
 
 def test_sunset_buildings_do_not_flicker_and_boats_hold_still(open_page):
     p = open_page(); p.click("#theme-toggle"); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     b = p.locator(".footer-band__art").bounding_box()
     bld = [b["x"] + b["width"] * 0.5, b["y"] + b["height"] * 0.55]                  # mid-skyline buildings
-    sail = [b["x"] + b["width"] * 505 / 2000, b["y"] + b["height"] * (900 - 130) / 909, 2, 2]   # inside the big sail (Task 1 test)
-    a, s0 = p.evaluate(CHANGE, bld), p.evaluate(CHANGE, sail); p.wait_for_timeout(4000)
+    (bx, by), (rx, ry), cols, rows = boat_and_river_cells()
+    cell = lambda cx, cy: [b["x"] + (cx + 0.5) / cols * b["width"], b["y"] + (cy + 0.5) / rows * b["height"], 4, 4]
+    boat, river = cell(bx, by), cell(rx, ry)                                          # the same row: one is held still, one sways
+    a, s0, r0, drift = p.evaluate(CHANGE, bld), p.evaluate(CHANGE, boat), p.evaluate(CHANGE, river), 0
+    for _ in range(8):
+        p.wait_for_timeout(500)
+        assert avg_diff(s0, p.evaluate(CHANGE, boat)) < 0.5
+        drift = max(drift, avg_diff(r0, p.evaluate(CHANGE, river)))
     assert avg_diff(a, p.evaluate(CHANGE, bld)) < 0.5
-    assert avg_diff(s0, p.evaluate(CHANGE, sail)) < 0.5
+    assert drift > 2                                                                  # the control: the river in that row does sway
 
 def test_night_has_stars_and_birds(open_page):
     p = open_page(init_script="Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })()")
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
-    p.wait_for_timeout(15000)
-    assert p.evaluate("window.__skylineLife && window.__skylineLife().flocksSeen") >= 1
+    p.wait_for_function("window.__skylineLife && window.__skylineLife().flocksSeen >= 1", timeout=20000)
     assert p.evaluate("window.__skylineLife().stars") > 0

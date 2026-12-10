@@ -21,9 +21,11 @@ export function drawScene(grid, palette, canvas, dpr) {
   g.font = FONT(100); g.textBaseline = "top";
   const fontPx = 100 * cellW / g.measureText("M").width;   // so one character is one cell wide
   g.font = FONT(fontPx);
+  let prev = -1;   // set fillStyle only when the colour changes
   for (let i = 0; i < chars.length; i++) {
     if (chars[i] === " ") continue;
-    g.fillStyle = `rgb(${rgb[i * 3]},${rgb[i * 3 + 1]},${rgb[i * 3 + 2]})`;
+    const key = (rgb[i * 3] << 16) | (rgb[i * 3 + 1] << 8) | rgb[i * 3 + 2];
+    if (key !== prev) { g.fillStyle = `rgb(${rgb[i * 3]},${rgb[i * 3 + 1]},${rgb[i * 3 + 2]})`; prev = key; }
     g.fillText(chars[i], (i % cols) * cellW, Math.floor(i / cols) * cellH);
   }
 

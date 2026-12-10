@@ -1,11 +1,4 @@
-// Picks which precomputed character grid fits the band, then fetches and decodes it.
-const COLUMNS = [540, 360, 240, 160];
-const MIN_CHAR_PX = 3.0;   // the widest grid that still gives each character this many CSS pixels (the demo's 6 px font is ~3.5)
-
-export function pickCols(widthCss) {
-  return COLUMNS.find((cols) => widthCss / cols >= MIN_CHAR_PX) ?? 160;
-}
-
+// Fetches and decodes a precomputed character grid (pickCols lives in skyline.js, which runs at page load).
 const bytesOf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 // Little-endian RGB565, base64, to RGB bytes. Bits are replicated so full white is 255.

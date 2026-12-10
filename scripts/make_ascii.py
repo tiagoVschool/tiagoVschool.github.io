@@ -4,6 +4,8 @@
 - assets/ascii/skyline-night.webp, skyline-sunset.webp: 1600x727 still fallbacks, drawn from the 360 grid
 
 Run from anywhere:  python scripts/make_ascii.py
+The source must be exactly 2000x1125. Output depends on the monospace font Chromium resolves for
+ui-monospace, "Cascadia Mono", Consolas, monospace, so regenerate on a machine with the same font.
 The conversion itself is scripts/ascii_core.js, run inside the project venv's Playwright Chromium. Idempotent.
 A WebP over the 120 KB budget is re-encoded at a lower quality until it fits. Each grid's gzipped size is
 printed against its budget (120 KB; 220 KB for the 540 grid), and a grid over it is flagged.

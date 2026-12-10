@@ -52,8 +52,13 @@ to the centre) and run `python scripts/make_assets.py` to write the 1200×630
 `assets/og.jpg`.
 
 **Change the footer art.** The footer's animated ASCII skyline is built from
-`scripts/boston-clean.jpg`. Replace that image and run `python scripts/make_ascii.py`
-to rewrite the grids and fallback stills in `assets/ascii/`.
+`scripts/boston-clean.jpg`. To change it, supply a retouched version of the same picture
+at exactly 2000×1125 (the converter throws on any other size, and the name position and
+the tests' sample points are traced to this illustration), then run
+`python scripts/make_ascii.py` to rewrite the grids and fallback stills in `assets/ascii/`.
+The output also depends on the monospace font Chromium picks for
+`ui-monospace, "Cascadia Mono", Consolas, monospace`, so regenerate on a machine with
+the same font.
 
 **Swap the resume PDF.** Replace `assets/Tiago_Vieira_Resume.pdf`, keeping the same file
 name. Both download links point to it.

@@ -1,9 +1,13 @@
 // The footer's ASCII skyline. Markup starts as a still image; when the band nears the screen
-// a character grid is fetched and drawn on the canvas. Any failure leaves the still showing.
-import { pickCols, loadGrid } from "./skyline/grid.js";
-import { drawScene } from "./skyline/scene.js";
-import { createRipple } from "./skyline/ripple.js";
-import { createLife } from "./skyline/life.js";
+// the drawing modules and a character grid are fetched and drawn on the canvas. Any failure leaves the still showing.
+// Only this setup file loads with the page; the heavy modules are imported when the band first nears the screen.
+const COLUMNS = [540, 360, 240, 160];
+const MIN_CHAR_PX = 3.0;   // the widest grid that still gives each character this many CSS pixels (the demo's 6 px font is ~3.5)
+const pickCols = (widthCss) => COLUMNS.find((cols) => widthCss / cols >= MIN_CHAR_PX) ?? 160;
+let modules = null;
+const loadModules = () => modules ??= Promise.all([
+  import("./skyline/grid.js"), import("./skyline/scene.js"), import("./skyline/ripple.js"), import("./skyline/life.js"),
+]).catch((error) => { modules = null; throw error; });   // a failed import may be retried later
 
 export function initSkyline() {
   const band = document.querySelector(".footer-band");
@@ -16,10 +20,15 @@ export function initSkyline() {
   const palette = () => (root.dataset.theme === "light" ? "sunset" : "night");
   const grids = new Map();     // cols -> Grid, so crossing a boundary back and forth fetches once
   let grid = null, scene = null, ripple = null, life = null, loop = 0, token = 0, wanted = 0;   // wanted: the column count last asked for
+  let drawScene, createRipple, createLife;                       // set once the modules have loaded
+  const scenes = {};                  // palette -> Scene for the current grid and size, so a repeat theme toggle is a swap
+  let dirty = false, pending = false; // dirty: the palette changed since the last paint; pending: a deferred repaint is queued
+  let paintedSize = "";               // the band's size at the last paint
   let last = null;                    // the pointer's last cell, in the current grid's coordinates
   let inView = false, tabVisible = document.visibilityState === "visible";
   const active = () => inView && tabVisible;
   window.__skylineLoops = 0;
+  window.__skylineDraws = 0;          // test hook: scenes actually drawn (a cached swap does not count)
   window.__skylineLife = () => ({ stars: life ? life.stars : 0, flocksSeen: life ? life.flocksSeen : 0 });   // test hook
 
   const nightSrc = still.getAttribute("src");
@@ -29,7 +38,16 @@ export function initSkyline() {
   };
   syncStill();
 
-  const paint = () => { scene = drawScene(grid, palette(), canvas, devicePixelRatio); };
+  // fresh: the grid or the band's size changed, so drop the cached scenes.
+  const paint = (fresh) => {
+    const pal = palette();
+    if (fresh) for (const k in scenes) delete scenes[k];
+    if (scenes[pal]) { scene = scenes[pal]; canvas.getContext("2d").drawImage(scene.composed, 0, 0); }
+    else { window.__skylineDraws++; scene = scenes[pal] = drawScene(grid, pal, canvas, devicePixelRatio); }
+    paintedSize = band.clientWidth + "x" + band.clientHeight;
+    dirty = false;
+  };
+  const repaint = (fresh) => { paint(fresh); if (!reduced) life = createLife(grid, palette()); };
   const frame = (t) => {
     const ctx = canvas.getContext("2d");
     ctx.drawImage(scene.composed, 0, 0);
@@ -47,7 +65,10 @@ export function initSkyline() {
   const syncPause = () => {
     if (reduced || !scene) return;
     if (active()) {
-      if (band.dataset.state === "paused") { band.dataset.state = "running"; startLoop(); }
+      if (band.dataset.state === "paused") {
+        if (dirty) repaint(false);   // the theme changed while paused
+        band.dataset.state = "running"; startLoop();
+      }
     } else if (band.dataset.state === "running") {
       cancelAnimationFrame(loop); loop = 0; window.__skylineLoops = 0;
       band.dataset.state = "paused";
@@ -59,12 +80,14 @@ export function initSkyline() {
     wanted = cols;
     try {
       if (first) band.dataset.state = "loading";
-      if (!grids.has(cols)) grids.set(cols, await loadGrid(cols));
+      const [gridMod, sceneMod, rippleMod, lifeMod] = await loadModules();
+      ({ drawScene } = sceneMod); ({ createRipple } = rippleMod); ({ createLife } = lifeMod);
+      if (!grids.has(cols)) grids.set(cols, await gridMod.loadGrid(cols));
       if (mine !== token) return;
       grid = grids.get(cols);
       ripple = createRipple(grid.cols, grid.rows);
       last = null;
-      paint();
+      paint(true);
       if (!reduced) life = createLife(grid, palette());
       band.dataset.grid = String(cols);
       if (reduced) band.dataset.state = "ready";
@@ -73,6 +96,7 @@ export function initSkyline() {
     } catch (error) {
       if (mine !== token) return;
       console.warn("Skyline: keeping the still image.", error);
+      wanted = grid ? grid.cols : null;   // so a later resize at this width tries again
       if (first || !scene) band.dataset.state = "still";
     }
   }
@@ -111,9 +135,19 @@ export function initSkyline() {
     document.addEventListener("visibilitychange", () => { tabVisible = document.visibilityState === "visible"; syncPause(); });
   }
 
+  // The recolour never runs inside the click: it waits for the next frame and a task of its own,
+  // or, while the loop is off, for the loop to resume.
   new MutationObserver(() => {
     syncStill();
-    if (scene) { paint(); if (!reduced) life = createLife(grid, palette()); }
+    if (!scene) return;
+    dirty = true;
+    const live = () => band.dataset.state === "running" || band.dataset.state === "ready";
+    if (!live() || pending) return;
+    pending = true;
+    requestAnimationFrame(() => setTimeout(() => {
+      pending = false;
+      if (dirty && live()) repaint(false);
+    }));
   }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 
   let timer;
@@ -123,7 +157,7 @@ export function initSkyline() {
       if (!started) return;
       const cols = pickCols(band.clientWidth);
       if (cols !== wanted) show(cols, false);   // also while the first fetch is still in flight
-      else if (scene) paint();
+      else if (scene && band.clientWidth + "x" + band.clientHeight !== paintedSize) repaint(true);
     }, 150);
   });
 }

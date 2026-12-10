@@ -8,11 +8,12 @@ import pytest
 MEDIAN_MAX_MS = 17.0
 P90_MAX_MS = 20.0
 
-# 91 timestamps give 90 same-clock intervals; rejects after 5 s so a stalled rAF fails instead of hanging.
+# 91 rAF timestamps give 90 same-clock intervals (the first one is a rAF timestamp too, not performance.now());
+# rejects after 5 s so a stalled rAF fails instead of hanging.
 PROBE = """() => new Promise((resolve, reject) => {
     const ts = [];
     const timer = setTimeout(() => reject(new Error('rAF stalled: ' + ts.length + ' frames in 5 s')), 5000);
-    (function f(t) { ts.push(t); if (ts.length < 91) requestAnimationFrame(f); else { clearTimeout(timer); resolve(ts); } })(performance.now());
+    requestAnimationFrame(function f(t) { ts.push(t); if (ts.length < 91) requestAnimationFrame(f); else { clearTimeout(timer); resolve(ts); } });
 })"""
 
 # Fires pointermove on the canvas every 16 ms: a sweep along the band, or a wide scribble.
