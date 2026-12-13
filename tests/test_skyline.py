@@ -162,38 +162,48 @@ def test_loop_pauses_off_screen_and_when_hidden(open_page):     # Review Focus 5
     hide("visible"); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     assert p.evaluate("window.__skylineLoops") == 1
 
-def boat_and_river_cells():
-    """A boat cell in the swaying rows (centre of its run) and a river cell in the same row, as (col, row), (col, row), grid size."""
-    d = json.loads((Path(__file__).parent.parent / "assets/ascii/skyline-360.json").read_text())
-    parts, names, cols, rows = base64.b64decode(d["parts"]), d["partNames"], d["cols"], d["rows"]
-    boat, river = names.index("boat"), names.index("river")
-    for y in range(d["waterRow"], rows):
+def grid360(): return json.loads((Path(__file__).parent.parent / "assets/ascii/skyline-360.json").read_text())
+
+def run_centre(d, part, y_from, y_to, varied=False):
+    """(col, row) of the centre of the first run of `part` 3+ cells long in rows y_from..y_to-1, on a visible character.
+    varied: the centre and its two neighbours are three different characters, so a sideways slide changes what's there
+    (a slid run of `_______` looks the same)."""
+    parts, want, cols, ch = base64.b64decode(d["parts"]), d["partNames"].index(part), d["cols"], d["chars"]
+    for y in range(y_from, y_to):
         x = 0
         while x < cols:
-            if parts[y * cols + x] != boat: x += 1; continue
+            if parts[y * cols + x] != want: x += 1; continue
             e = x
-            while e < cols and parts[y * cols + e] == boat: e += 1
-            if e - x >= 3 and d["chars"][y * cols + (x + e) // 2] != " ":
-                for rx in range(cols):
-                    if abs(rx - (x + e) // 2) > 8 and parts[y * cols + rx] == river and d["chars"][y * cols + rx] != " ":
-                        return ((x + e) // 2, y), (rx, y), cols, rows
+            while e < cols and parts[y * cols + e] == want: e += 1
+            i = y * cols + (x + e) // 2
+            if e - x >= 3 and ch[i] != " " and (not varied or len({ch[i - 1], ch[i], ch[i + 1]}) == 3): return (x + e) // 2, y
             x = e
-    raise AssertionError("no boat run in the swaying rows")
+    return None
 
-def test_sunset_buildings_do_not_flicker_and_boats_hold_still(open_page):
+def test_only_river_characters_shimmer_in_both_themes(open_page):
+    d = grid360(); wr, rows, cols = d["waterRow"], d["rows"], d["cols"]
+    still = [run_centre(d, "boat", wr, rows), run_centre(d, "bridge", wr, rows) or run_centre(d, "tree", wr, rows)]   # standing on the water
+    moving = [run_centre(d, "river", 0, wr, varied=True), run_centre(d, "river", wr, rows, varied=True)]              # behind the bridge, and in front
+    assert None not in still + moving
+    for theme_clicks in (0, 1):
+        p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+        for _ in range(theme_clicks): p.click("#theme-toggle"); p.wait_for_timeout(300)
+        b = p.locator(".footer-band__art").bounding_box()
+        box = lambda c: [b["x"] + (c[0] + 0.5) / cols * b["width"], b["y"] + (c[1] + 0.5) / rows * b["height"], 4, 4]
+        s0, m0, drift = [p.evaluate(CHANGE, box(c)) for c in still], [p.evaluate(CHANGE, box(c)) for c in moving], [0, 0]
+        for _ in range(8):
+            p.wait_for_timeout(500)
+            for c, a in zip(still, s0): assert avg_diff(a, p.evaluate(CHANGE, box(c))) < 0.5, (theme_clicks, c)
+            drift = [max(dv, avg_diff(a, p.evaluate(CHANGE, box(c)))) for dv, c, a in zip(drift, moving, m0)]
+        assert min(drift) > 2, (theme_clicks, drift)
+
+def test_sunset_buildings_do_not_flicker(open_page):
     p = open_page(); p.click("#theme-toggle"); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     b = p.locator(".footer-band__art").bounding_box()
     bld = [b["x"] + b["width"] * 0.5, b["y"] + b["height"] * 0.55]                  # mid-skyline buildings
-    (bx, by), (rx, ry), cols, rows = boat_and_river_cells()
-    cell = lambda cx, cy: [b["x"] + (cx + 0.5) / cols * b["width"], b["y"] + (cy + 0.5) / rows * b["height"], 4, 4]
-    boat, river = cell(bx, by), cell(rx, ry)                                          # the same row: one is held still, one sways
-    a, s0, r0, drift = p.evaluate(CHANGE, bld), p.evaluate(CHANGE, boat), p.evaluate(CHANGE, river), 0
-    for _ in range(8):
-        p.wait_for_timeout(500)
-        assert avg_diff(s0, p.evaluate(CHANGE, boat)) < 0.5
-        drift = max(drift, avg_diff(r0, p.evaluate(CHANGE, river)))
+    a = p.evaluate(CHANGE, bld)
+    for _ in range(8): p.wait_for_timeout(500)
     assert avg_diff(a, p.evaluate(CHANGE, bld)) < 0.5
-    assert drift > 2                                                                  # the control: the river in that row does sway
 
 def test_night_has_stars_and_birds(open_page):
     p = open_page(init_script="Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })()")

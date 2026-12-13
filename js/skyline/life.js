@@ -1,5 +1,6 @@
-// The band's background life, painted over the still scene each frame: the river rows sway (boats
-// held still), and bird flocks cross the sky. At night only, stars twinkle and some windows go dark.
+// The band's background life, painted over the still scene each frame: the river's own characters
+// sway (everything standing on the water holds still), and bird flocks cross the sky. At night only,
+// stars twinkle and some windows go dark.
 import { FONT } from "./scene.js";
 
 const BG = "#0b0b0b";
@@ -10,37 +11,56 @@ const STAR_STYLES = Array.from({ length: 21 }, (_, n) => `rgba(220,230,255,${(0.
 const WINDOW_OFF = "rgb(70,60,45)", BIRD = "rgba(232,238,248,0.95)";
 
 export function createLife(grid, palette) {
-  const { cols, rows, waterRow, chars, parts, partNames } = grid;
+  const { cols, rows, chars, parts, partNames } = grid;
   const night = palette === "night";
-  const SKY = partNames.indexOf("sky"), WINDOW = partNames.indexOf("window"), BOAT = partNames.indexOf("boat");
-  const stars = [], windows = [], steady = [];   // steady: boat runs in the river rows, as [x, y, width] triples
+  const SKY = partNames.indexOf("sky"), WINDOW = partNames.indexOf("window"), RIVER = partNames.indexOf("river");
+  const stars = [], windows = [];
   for (let i = 0; night && i < cols * rows; i++) {
     if (parts[i] === SKY && Math.random() < STAR_CHANCE) stars.push({ i, ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.8 });
     if (parts[i] === WINDOW && Math.random() < WINDOW_SHARE) windows.push({ i, on: Math.random() < 0.8 });
   }
-  for (let y = waterRow; y < rows; y++) for (let x = 0; x < cols; ) {
-    if (parts[y * cols + x] !== BOAT) { x++; continue; }
-    let e = x; while (e < cols && parts[y * cols + e] === BOAT) e++;
-    steady.push(Math.max(0, x - 1), y, Math.min(cols, e + 1) - Math.max(0, x - 1)); x = e;
+  const runs = new Map();   // row -> [x0, x1, ...]: the river's cells, as runs [x0, x1)
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; ) {
+    if (parts[y * cols + x] !== RIVER) { x++; continue; }
+    let e = x; while (e < cols && parts[y * cols + e] === RIVER) e++;
+    if (!runs.has(y)) runs.set(y, []);
+    runs.get(y).push(x, e); x = e;
   }
+  let water = null;   // for one scene: { composed, copy (the scene with only the river left), clips (row -> Path2D) }
   const flocks = [];
   const life = { stars: stars.length, flocksSeen: 0, drawOver };
+
+  function waterFor(composed, cw, ch) {
+    const all = new Path2D(), clips = new Map();
+    for (const [y, xs] of runs) {
+      const row = new Path2D(), y0 = Math.round(y * ch), h = Math.round((y + 1) * ch) - y0;
+      for (let n = 0; n < xs.length; n += 2) {
+        const x0 = Math.round(xs[n] * cw), w = Math.round(xs[n + 1] * cw) - x0;
+        row.rect(x0, y0, w, h); all.rect(x0, y0, w, h);
+      }
+      clips.set(y, row);
+    }
+    const copy = document.createElement("canvas");
+    copy.width = composed.width; copy.height = composed.height;
+    const g = copy.getContext("2d");
+    g.clip(all); g.drawImage(composed, 0, 0);
+    return { composed, copy, clips };
+  }
 
   function drawOver(ctx, scene, _grid, t) {
     const canvas = ctx.canvas, k = canvas.width / (cols * scene.cellW);   // backing px per CSS px
     const cw = scene.cellW * k, ch = scene.cellH * k, W = canvas.width;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // the river rows slide sideways like reflections; boats are copied back so they don't
+    // the river's characters slide sideways like reflections, each row clipped to its own river cells
+    if (!water || water.composed !== scene.composed) water = waterFor(scene.composed, cw, ch);
     const sway = SWAY * cw;
-    for (let y = waterRow; y < rows; y++) {
+    for (const [y, clip] of water.clips) {
       const y0 = Math.round(y * ch), h = Math.round((y + 1) * ch) - y0;
+      ctx.save(); ctx.clip(clip);
       ctx.fillStyle = BG; ctx.fillRect(0, y0, W, h);
-      ctx.drawImage(scene.composed, 0, y0, W, h, Math.sin(t * 0.0016 + y * 0.9) * sway, y0, W, h);
-    }
-    for (let n = 0; n < steady.length; n += 3) {
-      const x = steady[n] * cw, y0 = Math.round(steady[n + 1] * ch), w = steady[n + 2] * cw, h = Math.round((steady[n + 1] + 1) * ch) - y0;
-      ctx.drawImage(scene.composed, x, y0, w, h, x, y0, w, h);
+      ctx.drawImage(water.copy, 0, y0, W, h, Math.sin(t * 0.0016 + y * 0.9) * sway, y0, W, h);
+      ctx.restore();
     }
     ctx.font = FONT(scene.fontPx * k); ctx.textBaseline = "top";
     const cell = (i, c, style) => {
