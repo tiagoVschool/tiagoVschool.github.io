@@ -180,20 +180,31 @@ def run_centre(d, part, y_from, y_to, varied=False):
             x = e
     return None
 
+def edge_beside_river(d, y_from, y_to):
+    """(col, row) of the first non-river cell, in rows y_from..y_to-1, whose left neighbour is a visible river character."""
+    parts, river, cols, ch = base64.b64decode(d["parts"]), d["partNames"].index("river"), d["cols"], d["chars"]
+    for y in range(y_from, y_to):
+        for x in range(1, cols):
+            i = y * cols + x
+            if parts[i] != river and parts[i - 1] == river and ch[i - 1] != " ": return x, y
+    return None
+
 def test_only_river_characters_shimmer_in_both_themes(open_page):
     d = grid360(); wr, rows, cols = d["waterRow"], d["rows"], d["cols"]
     still = [run_centre(d, "boat", wr, rows), run_centre(d, "bridge", wr, rows) or run_centre(d, "tree", wr, rows)]   # standing on the water
+    edge = edge_beside_river(d, wr, rows)                                                                             # where a sliding river glyph would land first
     moving = [run_centre(d, "river", 0, wr, varied=True), run_centre(d, "river", wr, rows, varied=True)]              # behind the bridge, and in front
-    assert None not in still + moving
+    assert None not in still + moving + [edge]
     for theme_clicks in (0, 1):
         p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
-        for _ in range(theme_clicks): p.click("#theme-toggle"); p.wait_for_timeout(300)
+        for _ in range(theme_clicks): p.click("#theme-toggle"); p.wait_for_function("window.__skylineDraws === 2")
         b = p.locator(".footer-band__art").bounding_box()
-        box = lambda c: [b["x"] + (c[0] + 0.5) / cols * b["width"], b["y"] + (c[1] + 0.5) / rows * b["height"], 4, 4]
-        s0, m0, drift = [p.evaluate(CHANGE, box(c)) for c in still], [p.evaluate(CHANGE, box(c)) for c in moving], [0, 0]
+        box = lambda c, at=0.5, w=4: [b["x"] + (c[0] + at) / cols * b["width"], b["y"] + (c[1] + 0.5) / rows * b["height"], w, 4]
+        samples = [box(c) for c in still] + [box(edge, 0.55, 2)]   # the edge box sits just inside the cell, on the river's side
+        s0, m0, drift = [p.evaluate(CHANGE, s) for s in samples], [p.evaluate(CHANGE, box(c)) for c in moving], [0, 0]
         for _ in range(8):
             p.wait_for_timeout(500)
-            for c, a in zip(still, s0): assert avg_diff(a, p.evaluate(CHANGE, box(c))) < 0.5, (theme_clicks, c)
+            for s, a in zip(samples, s0): assert avg_diff(a, p.evaluate(CHANGE, s)) < 0.5, (theme_clicks, s)
             drift = [max(dv, avg_diff(a, p.evaluate(CHANGE, box(c)))) for dv, c, a in zip(drift, moving, m0)]
         assert min(drift) > 2, (theme_clicks, drift)
 
