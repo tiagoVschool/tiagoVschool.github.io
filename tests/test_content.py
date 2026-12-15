@@ -48,6 +48,13 @@ def test_new_facts(open_page):
     assert "498 automated tests" in p.locator("#webpage-agent-detail").inner_text()
 
 
+def test_coop_is_fall_2027(open_page):
+    p = open_page()
+    assert p.locator(".intro__tag").inner_text() == "{{ SWE & ML · CO-OP FALL 2027 }}"
+    assert "role for Fall 2027." in p.locator("#about").inner_text()
+    assert "summer" not in p.content().lower()
+
+
 def test_timeline_jobs_and_no_high_school(open_page):
     p = open_page()
     titles = p.locator(".timeline__item h3").all_inner_texts()

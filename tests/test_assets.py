@@ -57,7 +57,7 @@ def test_link_preview_values(open_page):
     p = open_page()
     base = "https://tiagovschool.github.io/"
     desc = ("Tiago Vieira is a Computer Science student at Northeastern University looking "
-            "for a software engineering or machine learning co-op for Summer 2027.")
+            "for a software engineering or machine learning co-op for Fall 2027.")
     title = "Tiago Vieira — Software Engineering & ML"
 
     def meta(sel):
