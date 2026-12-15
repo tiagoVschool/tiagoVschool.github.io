@@ -21,8 +21,8 @@ def test_each_social_link_has_a_logo_and_keeps_its_name(open_page):
 
 def test_external_links_open_in_a_new_tab_safely(open_page):
     p = open_page()
-    external = p.locator(f'{SOCIAL}, .project__detail a[href^="https://github.com/"]')
-    assert external.count() == 5   # 3 social + 2 project repos
+    external = p.locator(f'{SOCIAL}, .project__detail a[href^="https://"]')
+    assert external.count() == 7   # 3 social + 3 project repos + Leave By's live site
     for i in range(external.count()):
         a = external.nth(i)
         assert a.get_attribute("target") == "_blank"

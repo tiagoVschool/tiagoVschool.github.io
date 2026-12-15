@@ -22,10 +22,14 @@ def test_hero_has_at_most_two_buttons(open_page):   # Hick's law
 
 def test_projects_order_and_links(open_page):
     p = open_page()
-    assert p.eval_on_selector_all("article.project", "els => els.map(e => e.dataset.project)") == ["alltrack", "webpage-agent", "readiness-coach"]
+    assert p.eval_on_selector_all("article.project", "els => els.map(e => e.dataset.project)") == ["alltrack", "leave-by", "webpage-agent", "readiness-coach"]
     pitch = p.locator(".about__pitch").inner_text()
-    assert "AllTrack, Webpage Agent and" in pitch and "browser agent" not in pitch
+    assert "AllTrack, Leave By, Webpage Agent and" in pitch and "browser agent" not in pitch
     assert p.locator('[data-project="alltrack"] a[href="https://github.com/tiagoVschool/alltrack"]').count() == 1
+    leave_by = p.locator('[data-project="leave-by"]')
+    assert leave_by.locator('a[href="https://github.com/tiagoVschool/leave-by"]').count() == 1
+    assert leave_by.locator('a[href="https://leave-by-seven.vercel.app"]').count() == 1
+    assert "Live" in leave_by.locator(".project__folder").inner_text()
     assert p.locator('[data-project="webpage-agent"] a[href="https://github.com/tiagoVschool/webpage-agent"]').count() == 1
     assert "In development" in p.locator('[data-project="alltrack"]').inner_text()
     coach = p.locator('[data-project="readiness-coach"]')
@@ -61,6 +65,9 @@ def test_stack_columns(open_page):
     assert p.locator(".stack__cols h3").all_inner_texts() == [
         "Languages", "Frameworks & libraries", "Tools", "Math", "Spoken"]
     assert p.locator(".stack__cols > div").first.locator("li").all_inner_texts() == ["Python", "Java", "JavaScript", "TypeScript"]
+    stack = p.locator("#stack").inner_text()
+    for item in ("DuckDB", "Next.js", "Tailwind", "Prisma", "Recharts", "Vitest", "GitHub Actions", "Postgres"):
+        assert item in stack, item
 
 
 def test_no_phone_no_cns(open_page):
