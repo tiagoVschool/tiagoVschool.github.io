@@ -189,7 +189,7 @@
           C[i] = nearest(v, T); M[i] = 0.55 + cov * 0.45; TAG[i] = 2;
           row0 = Math.min(row0, cy); row1 = Math.max(row1, cy); x0 = Math.min(x0, cx); inkEnd = Math.max(inkEnd, cx + 1);
         }
-        text.lines.push({ x0, row0, row1 });
+        text.lines.push({ text: line, x0, row0, row1 });
         for (let j = 1; j <= line.length; j++) {
           const end = Math.round((start + o.measureText(line.slice(0, j)).width) / SX);
           text.stops.push([k, j === line.length ? Math.max(end, inkEnd) : end]);   // the last one takes any overhang

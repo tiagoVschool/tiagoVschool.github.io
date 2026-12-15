@@ -7,6 +7,7 @@ const pickCols = (widthCss) => COLUMNS.find((cols) => widthCss / cols >= MIN_CHA
 let modules = null;
 const loadModules = () => modules ??= Promise.all([
   import("./skyline/grid.js"), import("./skyline/scene.js"), import("./skyline/ripple.js"), import("./skyline/life.js"),
+  import("./skyline/typing.js"),
 ]).catch((error) => { modules = null; throw error; });   // a failed import may be retried later
 
 export function initSkyline() {
@@ -20,7 +21,8 @@ export function initSkyline() {
   const palette = () => (root.dataset.theme === "light" ? "sunset" : "night");
   const grids = new Map();     // cols -> Grid, so crossing a boundary back and forth fetches once
   let grid = null, scene = null, ripple = null, life = null, loop = 0, token = 0, wanted = 0;   // wanted: the column count last asked for
-  let drawScene, createRipple, createLife;                       // set once the modules have loaded
+  let typing = null;                  // types the message on each visit; null under reduced motion
+  let drawScene, createRipple, createLife, createTyping;         // set once the modules have loaded
   const scenes = {};                  // palette -> Scene for the current grid and size, so a repeat theme toggle is a swap
   let dirty = false, pending = false; // dirty: the palette changed since the last paint; pending: a deferred repaint is queued
   let paintedSize = "";               // the band's size at the last paint
@@ -30,6 +32,7 @@ export function initSkyline() {
   window.__skylineLoops = 0;
   window.__skylineDraws = 0;          // test hook: scenes actually drawn (a cached swap does not count)
   window.__skylineLife = () => ({ stars: life ? life.stars : 0, flocksSeen: life ? life.flocksSeen : 0 });   // test hook
+  window.__skylineTyping = () => (typing ? typing.state() : null);   // test hook
 
   const nightSrc = still.getAttribute("src");
   const syncStill = () => {
@@ -44,16 +47,18 @@ export function initSkyline() {
     if (fresh) for (const k in scenes) delete scenes[k];
     if (scenes[pal]) { scene = scenes[pal]; canvas.getContext("2d").drawImage(scene.composed, 0, 0); }
     else { window.__skylineDraws++; scene = scenes[pal] = drawScene(grid, pal, canvas, devicePixelRatio); }
+    if (typing) typing.paint(canvas.getContext("2d"), scene, performance.now());   // no flash of letters not yet typed
     paintedSize = band.clientWidth + "x" + band.clientHeight;
     dirty = false;
   };
   const repaint = (fresh) => { paint(fresh); if (!reduced) life = createLife(grid, palette()); };
   const frame = (t) => {
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(scene.composed, 0, 0);
+    if (typing) typing.paint(ctx, scene, t); else ctx.drawImage(scene.composed, 0, 0);
     life.drawOver(ctx, scene, grid, t);
     ripple.step();
     ripple.drawOver(ctx, scene, grid);
+    typing?.drawCursor(ctx, scene, t);
     loop = requestAnimationFrame(frame);
   };
   const startLoop = () => {
@@ -80,12 +85,14 @@ export function initSkyline() {
     wanted = cols;
     try {
       if (first) band.dataset.state = "loading";
-      const [gridMod, sceneMod, rippleMod, lifeMod] = await loadModules();
-      ({ drawScene } = sceneMod); ({ createRipple } = rippleMod); ({ createLife } = lifeMod);
+      const [gridMod, sceneMod, rippleMod, lifeMod, typingMod] = await loadModules();
+      ({ drawScene } = sceneMod); ({ createRipple } = rippleMod); ({ createLife } = lifeMod); ({ createTyping } = typingMod);
       if (!grids.has(cols)) grids.set(cols, await gridMod.loadGrid(cols));
       if (mine !== token) return;
       grid = grids.get(cols);
       ripple = createRipple(grid.cols, grid.rows);
+      // a new grid mid-visit (a resize) keeps the message as far as it got: typed out stays typed out
+      typing = reduced ? null : createTyping(grid, typing?.finished ?? false);
       last = null;
       paint(true);
       if (!reduced) life = createLife(grid, palette());
@@ -131,7 +138,12 @@ export function initSkyline() {
   }, { rootMargin: "100% 0px" });
   near.observe(band);
   if (!reduced) {
-    new IntersectionObserver((entries) => { inView = entries[entries.length - 1].isIntersecting; syncPause(); }).observe(band);
+    new IntersectionObserver((entries) => {
+      const was = inView;
+      inView = entries[entries.length - 1].isIntersecting;
+      if (inView && !was) typing?.restart();   // a new visit types the message again
+      syncPause();
+    }).observe(band);
     document.addEventListener("visibilitychange", () => { tabVisible = document.visibilityState === "visible"; syncPause(); });
   }
 

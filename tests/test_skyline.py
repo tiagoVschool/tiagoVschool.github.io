@@ -11,7 +11,7 @@ def test_nothing_loads_until_the_footer_nears(open_page):
     assert requests(p, ".json") == 0            # no grid at page load (the still .webp is lazy and may load)
     assert requests(p, "js/skyline/") == 0      # nor the drawing modules: only js/skyline.js loads with the page
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
-    assert requests(p, "js/skyline/") == 4      # grid, scene, ripple, life
+    assert requests(p, "js/skyline/") == 5      # grid, scene, ripple, life, typing
 
 def test_grid_choice_by_width(open_page):
     for w, cols in ((1920, "540"), (1280, "360"), (375, "160")):
@@ -243,3 +243,61 @@ def test_night_has_stars_and_birds(open_page):
     to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
     p.wait_for_function("window.__skylineLife && window.__skylineLife().flocksSeen >= 1", timeout=20000)
     assert p.evaluate("window.__skylineLife().stars") > 0
+
+
+# ---------- The typed message ----------
+
+TYPING = "() => window.__skylineTyping ? window.__skylineTyping() : null"
+TYPED_ALL = "() => { const s = window.__skylineTyping && window.__skylineTyping(); return !!s && s.typed === s.total; }"
+
+def line_box(p, d, line, below=0):
+    """[x, y, w, h] for CHANGE: the middle 80 % of a typed line's letters (or the same box `below` rows lower)."""
+    t, cols, rows = d["text"], d["cols"], d["rows"]
+    L, last = t["lines"][line], max(x for k, x in t["stops"] if k == line)
+    b = p.locator(".footer-band__art").bounding_box()
+    x = b["x"] + (L["x0"] + last) / 2 / cols * b["width"]
+    y = b["y"] + ((L["row0"] + L["row1"] + 1) / 2 + below) / rows * b["height"]
+    return [x, y, round((last - L["x0"]) / cols * b["width"] * 0.8), max(2, round((L["row1"] - L["row0"]) / rows * b["height"] * 0.6))]
+
+def brightness(px): return sum(px[i] + px[i + 1] + px[i + 2] for i in range(0, len(px), 4)) / (len(px) / 4 * 3)
+
+def test_message_types_out_with_a_cursor(open_page):
+    d = grid360(); p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    s = p.evaluate(TYPING); assert s["typed"] == 0 and s["total"] == 24
+    box = line_box(p, d, 0); before = p.evaluate(CHANGE, box)
+    p.wait_for_function(TYPED_ALL, timeout=5000)
+    assert brightness(p.evaluate(CHANGE, box)) - brightness(before) > 20   # sky, then letters
+    seen = set()
+    for _ in range(16): p.wait_for_timeout(100); seen.add(p.evaluate(TYPING)["cursor"])
+    assert seen == {True, False}                                            # the cursor blinks once it's done
+
+def test_typing_replays_each_visit(open_page):
+    p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.wait_for_function(TYPED_ALL, timeout=5000)
+    p.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); expect(p.locator(BAND)).to_have_attribute("data-state", "paused")
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running"); p.wait_for_timeout(100)
+    assert p.evaluate(TYPING)["typed"] < 24
+    p.wait_for_function(TYPED_ALL, timeout=5000)
+
+def test_theme_switch_mid_typing_keeps_typing(open_page):
+    p = open_page(); errors = []; p.on("pageerror", lambda e: errors.append(str(e)))
+    to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.wait_for_timeout(800); p.click("#theme-toggle")
+    p.wait_for_function(TYPED_ALL, timeout=5000)
+    assert not errors
+
+def test_new_grid_after_typing_stays_typed(open_page):
+    p = open_page(width=1280, height=1400)
+    p.evaluate("window.scrollTo({top: document.body.scrollHeight, behavior: 'instant'})")
+    expect(p.locator(BAND)).to_have_attribute("data-state", "running"); p.wait_for_function(TYPED_ALL, timeout=5000)
+    p.set_viewport_size({"width": 1050, "height": 1400}); expect(p.locator(BAND)).to_have_attribute("data-grid", "240")
+    assert p.get_attribute(BAND, "data-state") == "running"   # still on screen: the same visit
+    p.wait_for_timeout(100)
+    assert p.evaluate(TYPED_ALL)
+
+def test_reduced_motion_shows_the_whole_message(open_page):
+    d = grid360(); p = open_page(reduced_motion="reduce"); to_footer(p)
+    expect(p.locator(BAND)).to_have_attribute("data-state", "ready")
+    letters, sky = p.evaluate(CHANGE, line_box(p, d, 0)), p.evaluate(CHANGE, line_box(p, d, 1, below=6))
+    assert brightness(letters) - brightness(sky) > 20
+    assert p.evaluate(TYPING) is None

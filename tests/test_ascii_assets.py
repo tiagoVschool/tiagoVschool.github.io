@@ -81,7 +81,7 @@ def test_text_block_matches_the_letters():
         assert len(t["stops"]) == sum(len(line) for line in LINES)
         for k in range(2):
             xs = [x for line, x in t["stops"] if line == k]
-            assert len(xs) == len(LINES[k]) and xs == sorted(xs), (c, k, xs)
+            assert t["lines"][k]["text"] == LINES[k] and len(xs) == len(LINES[k]) and xs == sorted(xs), (c, k, xs)
         cells = letter_cells(g)
         for i in cells:
             x, y = i % cols, i // cols
