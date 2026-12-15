@@ -42,8 +42,10 @@ def test_new_facts(open_page):
     assert "second-year" in p.locator("#about").inner_text()
     assert "first-year" not in p.locator("#about").inner_text()
     first = p.locator(".timeline__item").first.inner_text()
-    for fact in ("April 2029", "3.7", "Khoury", "Relevant coursework"):
+    for fact in ("April 2029", "3.7", "Khoury", "Relevant coursework", "Program Design and Implementation 1 and 2 (CS 2100, CS 3100)"):
         assert fact in first, fact
+    assert "In progress" not in first   # one coursework list, as on the resume
+    assert "498 automated tests" in p.locator("#webpage-agent-detail").inner_text()
 
 
 def test_timeline_jobs_and_no_high_school(open_page):
