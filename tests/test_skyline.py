@@ -301,3 +301,12 @@ def test_reduced_motion_shows_the_whole_message(open_page):
     letters, sky = p.evaluate(CHANGE, line_box(p, d, 0)), p.evaluate(CHANGE, line_box(p, d, 1, below=6))
     assert brightness(letters) - brightness(sky) > 20
     assert p.evaluate(TYPING) is None
+
+def test_leaving_the_footer_leaves_the_sky_empty_for_the_return(open_page):
+    # The canvas keeps its last frame while the loop is paused; a fast return must not flash the old message.
+    d = grid360(); p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.wait_for_function(TYPED_ALL, timeout=5000)
+    typed = p.evaluate(CHANGE, line_box(p, d, 0))
+    p.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); expect(p.locator(BAND)).to_have_attribute("data-state", "paused")
+    left = p.evaluate(CHANGE, line_box(p, d, 0))   # the box again: the canvas has moved with the scroll
+    assert brightness(left) > 0 and brightness(typed) - brightness(left) > 20

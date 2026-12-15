@@ -91,7 +91,7 @@ export function initSkyline() {
       if (mine !== token) return;
       grid = grids.get(cols);
       ripple = createRipple(grid.cols, grid.rows);
-      // a new grid mid-visit (a resize) keeps the message as far as it got: typed out stays typed out
+      // a new grid mid-visit (a resize): a finished message stays finished; one still typing starts over
       typing = reduced ? null : createTyping(grid, typing?.finished ?? false);
       last = null;
       paint(true);
@@ -142,6 +142,12 @@ export function initSkyline() {
       const was = inView;
       inView = entries[entries.length - 1].isIntersecting;
       if (inView && !was) typing?.restart();   // a new visit types the message again
+      if (!inView && was && typing && scene?.bare) {
+        // the paused canvas keeps its last frame: leave it on the empty sky, so a fast return doesn't
+        // flash the message for a frame before typing starts over
+        typing.restart();
+        canvas.getContext("2d").drawImage(scene.bare, 0, 0);
+      }
       syncPause();
     }).observe(band);
     document.addEventListener("visibilitychange", () => { tabVisible = document.visibilityState === "visible"; syncPause(); });

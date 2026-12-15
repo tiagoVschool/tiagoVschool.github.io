@@ -67,9 +67,9 @@ STEP = """async y => { scrollTo({top: y, behavior: 'instant'});
     await new Promise(r => setTimeout(r)); }"""
 
 
-@pytest.mark.parametrize("w,h", [(1280, 800), (1710, 960)])
-def test_the_two_photos_take_turns(open_page, w, h):
-    p = open_page(width=w, height=h); p.wait_for_timeout(500)
+@pytest.mark.parametrize("w,h,mobile", [(1280, 800, False), (1710, 960, False), (844, 390, True)])
+def test_the_two_photos_take_turns(open_page, w, h, mobile):
+    p = open_page(width=w, height=h, mobile=mobile); p.wait_for_timeout(500)
     about = round(p.evaluate("document.getElementById('about').getBoundingClientRect().top + scrollY"))
     down = list(range(0, about, 24)) + [about]
     for y in down + down[::-1]:
@@ -102,6 +102,18 @@ def test_the_cover_photo_hands_over_early(open_page):
     assert "is-revealed" in p.get_attribute(".about__photo", "class")
     p.evaluate("scrollTo({top: 0, behavior: 'instant'})"); p.wait_for_timeout(600)
     assert p.evaluate(OPACITY, ".intro__photo") == 1 and p.evaluate(OPACITY, ".about__photo") == 0
+
+
+@pytest.mark.parametrize("w,h,mobile", [(1710, 960, False), (1280, 560, False), (844, 390, True)])
+def test_the_cover_photo_keeps_its_turn_for_a_fifth_of_a_screen(open_page, w, h, mobile):
+    # Measured in screens scrolled, so a cover taller than the screen (short windows, landscape
+    # phones) still shows its photo at the top.
+    p = open_page(width=w, height=h, mobile=mobile); p.wait_for_timeout(500)
+    assert "is-revealed" in p.get_attribute(".intro__photo", "class")
+    p.evaluate("y => scrollTo({top: y, behavior: 'instant'})", round(0.15 * h)); p.wait_for_timeout(100)
+    assert "is-revealed" in p.get_attribute(".intro__photo", "class")
+    p.evaluate("y => scrollTo({top: y, behavior: 'instant'})", round(0.25 * h)); p.wait_for_timeout(100)
+    assert "is-revealed" not in p.get_attribute(".intro__photo", "class")
 
 
 def test_intro_reveal_done_within_400ms(open_page):        # Doherty
