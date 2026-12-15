@@ -1,6 +1,7 @@
 """Task 5: mask reveals and the timeline line."""
 import re
 
+import pytest
 from playwright.sync_api import expect
 
 from helpers import is_readable
@@ -21,16 +22,64 @@ def test_reduced_motion_shows_everything_now(open_page):   # Review Focus 2
     assert p.evaluate("document.getAnimations().length") == 0
 
 
-def test_reveal_plays_once(open_page):
+def go(p, sel):
+    p.evaluate("sel => document.querySelector(sel).scrollIntoView({block: 'start', behavior: 'instant'})", sel)
+
+
+def animations(p, sel):
+    return p.eval_on_selector(sel, "e => e.getAnimations().length")
+
+
+def test_reveal_replays_on_each_visit(open_page):
     p = open_page()
     h2 = "#experience h2"
     assert not is_readable(p, h2)   # waits behind its mask until it scrolls into view
-    p.locator(h2).scroll_into_view_if_needed(); p.wait_for_timeout(800)
-    p.evaluate("window.scrollTo(0,0)"); p.wait_for_timeout(300)
-    assert "is-revealed" in p.get_attribute(h2, "class")
-    p.locator(h2).scroll_into_view_if_needed(); p.wait_for_timeout(100)
-    assert p.eval_on_selector(h2, "e => e.getAnimations().length") == 0   # no replay
+    go(p, "#experience"); p.wait_for_timeout(800)
     assert is_readable(p, h2)
+    go(p, "#top"); p.wait_for_timeout(300)
+    assert "is-revealed" not in p.get_attribute(h2, "class")   # reset while its section is away
+    go(p, "#experience"); p.wait_for_timeout(100)
+    assert animations(p, h2) == 1   # ...so the next visit plays it again
+
+
+def test_cover_replays_when_you_come_back(open_page):
+    p = open_page(); p.wait_for_timeout(500)
+    go(p, "#projects"); p.wait_for_timeout(300)
+    assert "is-revealed" not in p.get_attribute(".intro__title", "class")
+    go(p, "#top"); p.wait_for_timeout(100)
+    assert animations(p, ".intro__title") == 1
+
+
+def test_landing_on_a_link_reveals_that_section(open_page):
+    p = open_page("/#about"); p.wait_for_timeout(300)
+    p.wait_for_function("document.getAnimations().every(a => a.playState !== 'running')")
+    assert is_readable(p, "#about h2") and is_readable(p, ".about__photo")
+    assert "is-revealed" not in p.get_attribute(".intro__title", "class")
+    go(p, "#top"); p.wait_for_timeout(100)
+    assert animations(p, ".intro__title") == 1
+
+
+# On screen and not hidden. A photo mid-wipe counts: its opacity is already 1.
+SHOWN = """sel => { const e = document.querySelector(sel), r = e.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && parseFloat(getComputedStyle(e).opacity) > 0; }"""
+STEP = """async y => { scrollTo({top: y, behavior: 'instant'});
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    await new Promise(r => setTimeout(r)); }"""
+
+
+@pytest.mark.parametrize("w,h", [(1280, 800), (1710, 960)])
+def test_the_two_photos_take_turns(open_page, w, h):
+    p = open_page(width=w, height=h); p.wait_for_timeout(500)
+    # Stand still at every point of the glide a snap would make.
+    p.add_style_tag(content="html { scroll-snap-type: none !important }")
+    about = round(p.evaluate("document.getElementById('about').getBoundingClientRect().top + scrollY"))
+    down = list(range(0, about, 24)) + [about]
+    for y in down + down[::-1]:
+        p.evaluate(STEP, y)
+        cover, own = p.evaluate(SHOWN, ".intro__photo"), p.evaluate(SHOWN, ".about__photo")
+        assert not (cover and own), y
+        if y == about: assert own, "About's photo shows once the cover has gone"
+    assert p.evaluate(SHOWN, ".intro__photo"), "back on the cover, its photo shows again"
 
 
 def test_intro_reveal_done_within_400ms(open_page):        # Doherty

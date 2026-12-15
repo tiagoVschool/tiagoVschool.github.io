@@ -1,11 +1,13 @@
-/* Motion: one-time reveals. js/reveal.js adds .is-revealed once, and that plays the
-   reveal. Elements wait hidden only with JS and only when motion is welcome; under
+/* Motion: reveals that replay on every visit. js/reveal.js adds .is-revealed as an element
+   comes into view, and that plays the reveal; it takes the class away once the element's
+   section has left the screen, so the next visit plays it again. The cover ships with the
+   class. Elements wait hidden only with JS and only when motion is welcome; under
    prefers-reduced-motion: reduce nothing here applies, so nothing hides or moves.
    Revealed elements end in their plain style (no clip, no dash), so nothing stays clipped.
      mask: headlines slide up from behind a mask line (600 ms)
      wipe: photos uncover left to right (700 ms)
      draw: strokes draw themselves (timeline 700 ms)
-   The intro doesn't wait for a scroll: it plays on load, from CSS alone, in 400 ms. */
+   The cover doesn't wait for a scroll: it plays on load, from CSS alone, in 400 ms. */
 
 @keyframes reveal-mask {
   from { clip-path: inset(0 0 100% 0); transform: translateY(0.4em); }
@@ -28,15 +30,15 @@
   /* Waiting for the scroll. Invisible rather than clipped: Chrome's IntersectionObserver
      counts an element's own clip-path, so a clipped element never reaches the threshold.
      Each reveal then starts fully clipped, so there is no fade. */
-  .js :is([data-reveal="mask"], [data-reveal="wipe"]):not(.intro *, .is-revealed) { opacity: 0; }
+  .js :is([data-reveal="mask"], [data-reveal="wipe"]):not(.is-revealed) { opacity: 0; }
   .js [data-reveal="draw"]:not(.is-revealed) path { stroke-dasharray: 1 2; stroke-dashoffset: 1; }
 
-  /* Revealed: plays once. backwards keeps each piece hidden through its delay. */
-  .js [data-reveal="mask"].is-revealed:not(.intro *) { animation: reveal-mask 600ms var(--ease) backwards; }
-  .js [data-reveal="wipe"].is-revealed:not(.intro *) { animation: reveal-wipe 700ms var(--ease) backwards; }
+  /* Revealed: plays each time the class arrives. backwards keeps each piece hidden through its delay. */
+  .js [data-reveal="mask"].is-revealed { animation: reveal-mask 600ms var(--ease) backwards; }
+  .js [data-reveal="wipe"].is-revealed { animation: reveal-wipe 700ms var(--ease) backwards; }
   .js [data-reveal="draw"].is-revealed path { animation: reveal-draw 700ms var(--ease) backwards; }
 
-  /* The intro, on load: 400 ms, no delay (Doherty). */
-  .js .intro [data-reveal="mask"] { animation: reveal-mask 400ms var(--ease) backwards; }
-  .js .intro [data-reveal="wipe"] { animation: reveal-wipe 400ms var(--ease) backwards; }
+  /* The cover: 400 ms, no delay (Doherty). */
+  .js .intro [data-reveal="mask"].is-revealed { animation: reveal-mask 400ms var(--ease) backwards; }
+  .js .intro [data-reveal="wipe"].is-revealed { animation: reveal-wipe 400ms var(--ease) backwards; }
 }

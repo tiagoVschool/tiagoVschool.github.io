@@ -215,10 +215,10 @@ main h2 {
     var(--text) calc((var(--tl-n) - 0.5) * 100% / (var(--tl-n) - 0.25)), transparent);
 }
 /* index.html carries one wave per count (its --n); only the one matching --tl-n shows:
-   opacity is 1 when they're equal and 0 otherwise. Every wave still draws once on reveal,
-   so a count change never replays a draw. */
+   opacity is 1 when they're equal and 0 otherwise. Every wave draws on each reveal, so a
+   count change never shows a line that hasn't drawn. */
 .timeline__wave { opacity: calc(1 - min(1, max(var(--n) - var(--tl-n), var(--tl-n) - var(--n)))); }
-/* Hidden rather than display: none, so the paths draw once and a resize never replays them. */
+/* Hidden rather than display: none, so the paths draw with the rest and a resize never replays them. */
 .timeline__rail { visibility: hidden; }
 .timeline {
   grid-row: 2;
