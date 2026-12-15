@@ -131,6 +131,28 @@ def test_pointer_makes_a_visible_ripple_in_both_themes(open_page):
             peak = max(peak, avg_diff(before, p.evaluate(CHANGE, [x, y])))
         assert peak > 5
 
+# Records every composite mode set on the visible band canvas.
+BLEND_SPY = """(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'globalCompositeOperation');
+  window.__ops = new Set();
+  Object.defineProperty(CanvasRenderingContext2D.prototype, 'globalCompositeOperation', { configurable: true,
+    get() { return d.get.call(this); },
+    set(v) { if (this.canvas.classList && this.canvas.classList.contains('footer-band__art')) window.__ops.add(v); d.set.call(this, v); } }); })()"""
+
+def test_ripple_frames_use_only_cheap_gpu_blends_in_both_themes(open_page):
+    """Blend modes that read back what's on screen (color-dodge, multiply) made each ripple frame wait on the GPU:
+    about 120 fps instead of 240 on a 240 Hz laptop, and 13 fps at worst. Frames may only use plain blends."""
+    for theme_clicks in (0, 1):
+        p = open_page(width=1280, height=900, init_script=BLEND_SPY); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+        for _ in range(theme_clicks): p.click("#theme-toggle"); p.wait_for_function("window.__skylineDraws === 2")
+        b = p.locator(".footer-band__art").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] * 0.4
+        before = p.evaluate(CHANGE, [x, y]); peak = 0
+        for k in range(25):
+            p.mouse.move(x - 120 + k * 10, y); p.wait_for_timeout(16)
+            peak = max(peak, avg_diff(before, p.evaluate(CHANGE, [x, y])))
+        assert peak > 5                                                    # the ripple did draw
+        ops = set(p.evaluate("[...window.__ops]"))
+        assert ops <= {"source-over", "lighter", "copy"}, (theme_clicks, ops)
+
 def band_centre(p):
     b = p.locator(".footer-band__art").bounding_box(); return [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2]
 

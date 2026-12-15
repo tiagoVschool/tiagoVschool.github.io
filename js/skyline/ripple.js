@@ -8,6 +8,7 @@ const PUSH = 2;            // displacement cap, in cells
 const LEVELS = [0.10, 0.2, 0.32, 0.46];
 const BG = "#0b0b0b";
 const LIGHT = "223,244,255";   // #dff4ff, colour-dodged over the crests
+const SHADE = "rgb(28,34,70)"; // a deep blue multiplied into the troughs, so the wave shows on bright sunset colours too
 const CREST = "~^*";           // foam marks where a crest passes over empty sky
 
 export function createRipple(cols, rows) {
@@ -37,52 +38,72 @@ export function createRipple(cols, rows) {
     if (peak < 0.05) { H1.fill(0); H2.fill(0); active = false; }   // settled: below the draw threshold
   }
 
+  // The still scene fully colour-dodged (crests) and fully multiplied (troughs), made once per scene.
+  // A blend at strength a over an opaque pixel is that pixel mixed with the fully blended one at a, so
+  // drawing these copies with globalAlpha gives the same picture as blending each frame. Blending each
+  // frame made the GPU read back the screen for every strip: about half the frame rate, 13 fps at worst.
+  let tints = null;
+  function tinted(src, mode, colour) {
+    const c = document.createElement("canvas");
+    c.width = src.width; c.height = src.height;
+    const g = c.getContext("2d");
+    g.drawImage(src, 0, 0);
+    g.globalCompositeOperation = mode; g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  // Rows where the river sways (life.js): there the frame differs from the still scene.
+  let swayRows = null;
+  function rowsWithRiver(grid) {
+    const river = grid.partNames.indexOf("river"), out = new Uint8Array(rows);
+    for (let i = 0; i < cols * rows; i++) if (grid.parts[i] === river) out[Math.floor(i / cols)] = 1;
+    return { grid, rows: out };
+  }
+
   function drawOver(ctx, scene, grid) {
     if (!active) return;
+    if (!tints || tints.composed !== scene.composed)
+      tints = { composed: scene.composed, lit: tinted(scene.composed, "color-dodge", `rgb(${LIGHT})`), shade: tinted(scene.composed, "multiply", SHADE) };
     const canvas = ctx.canvas, k = canvas.width / (cols * scene.cellW);   // backing px per CSS px
     const cw = scene.cellW * k, ch = scene.cellH * k, maxX = canvas.width, maxY = canvas.height;
-    const lit = [[], [], [], []], shade = [[], [], [], []], crests = [];
+    if (swayRows?.grid !== grid) swayRows = rowsWithRiver(grid);
+    const crests = [], copies = [], strips = [[], [], [], [], [], [], [], []];   // [sx, sy, w, dx, dy, ...]; strips per light
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (let y = 1; y < rows - 1; y++) {
-      let run = -1, rdx = 0, rdy = 0, ts = -1, tb = -1;
-      // neighbouring cells that shift by the same amount are copied as one strip from the still scene
+      let run = -1, rdx = 0, rdy = 0, rb = 0;
+      // neighbouring cells with the same shift and the same light are one strip. A strip needs the still
+      // scene under it only where it shifts, or in a row where the river sways (elsewhere the frame
+      // already shows the still scene there), so most strips cost one draw.
       const copy = (end) => {
-        if (run >= 0 && (rdx || rdy)) {
-          const w = (end - run) * cw, dx0 = run * cw, dy0 = y * ch;
-          const sx0 = Math.max(0, Math.min(maxX - w, (run + rdx) * cw)), sy0 = Math.max(0, Math.min(maxY - ch, (y + rdy) * ch));
-          ctx.fillStyle = BG; ctx.fillRect(dx0, dy0, w, ch);
-          ctx.drawImage(scene.composed, sx0, sy0, w, ch, dx0, dy0, w, ch);
-        }
+        if (run < 0) return;
+        const w = (end - run) * cw, s = [Math.max(0, Math.min(maxX - w, (run + rdx) * cw)), Math.max(0, Math.min(maxY - ch, (y + rdy) * ch)), w, run * cw, y * ch];
+        if (rdx || rdy || swayRows.rows[y]) copies.push(...s);
+        strips[rb].push(...s);
         run = -1;
       };
-      const tint = (end) => { if (ts >= 0 && tb >= 0) (tb < 4 ? lit[tb] : shade[tb - 4]).push(ts, y, end - ts); ts = -1; tb = -1; };
       for (let x = 1; x < cols - 1; x++) {
         const i = y * cols + x, h = H1[i];
-        if (h < 0.05 && h > -0.05) { copy(x); tint(x); continue; }
+        if (h < 0.05 && h > -0.05) { copy(x); continue; }
         const dx = Math.max(-PUSH, Math.min(PUSH, Math.round((H1[i - 1] - H1[i + 1]) * 2)));   // short pushes keep strips long
         const dy = Math.max(-PUSH, Math.min(PUSH, Math.round((H1[i - cols] - H1[i + cols]) * 2)));
-        if (run < 0) { run = x; rdx = dx; rdy = dy; }
-        else if (dx !== rdx || dy !== rdy) { copy(x); run = x; rdx = dx; rdy = dy; }
-        const b = Math.min(3, Math.floor(Math.min(1, Math.abs(h) * 1.4) * 4)) + (h < 0 ? 4 : 0);
-        if (b !== tb) { tint(x); ts = x; tb = b; }
+        const b = Math.min(3, Math.floor(Math.min(1, Math.abs(h) * 1.4) * 4)) + (h < 0 ? 4 : 0);   // 0-3 crest, 4-7 trough
+        if (run >= 0 && (dx !== rdx || dy !== rdy || b !== rb)) copy(x);
+        if (run < 0) { run = x; rdx = dx; rdy = dy; rb = b; }
         if (h > 0.55 && grid.chars[i] === " ") crests.push(i, h);
       }
-      copy(cols - 1); tint(cols - 1);
+      copy(cols - 1);
     }
-    ctx.globalCompositeOperation = "color-dodge";
-    for (let b = 0; b < 4; b++) {
-      const L = lit[b]; if (!L.length) continue;
-      ctx.fillStyle = `rgba(${LIGHT},${LEVELS[b]})`;
-      for (let n = 0; n < L.length; n += 3) ctx.fillRect(L[n] * cw, L[n + 1] * ch, L[n + 2] * cw, ch);
+    // the still scene under the strips that need it, then each light's strips from the lit or shaded copy
+    // at that light's strength: grouped by source and alpha so the GPU switches state 9 times, not per strip
+    for (let n = 0; n < copies.length; n += 5) ctx.drawImage(scene.composed, copies[n], copies[n + 1], copies[n + 2], ch, copies[n + 3], copies[n + 4], copies[n + 2], ch);
+    for (let b = 0; b < 8; b++) {
+      const S = strips[b], src = b < 4 ? tints.lit : tints.shade;
+      if (!S.length) continue;
+      ctx.globalAlpha = b < 4 ? LEVELS[b] : LEVELS[b - 4] * 1.3;
+      for (let n = 0; n < S.length; n += 5) ctx.drawImage(src, S[n], S[n + 1], S[n + 2], ch, S[n + 3], S[n + 4], S[n + 2], ch);
     }
-    ctx.globalCompositeOperation = "multiply";   // troughs: a deep blue, so the wave shows on bright sunset colours too
-    for (let b = 0; b < 4; b++) {
-      const L = shade[b]; if (!L.length) continue;
-      ctx.fillStyle = `rgba(28,34,70,${LEVELS[b] * 1.3})`;
-      for (let n = 0; n < L.length; n += 3) ctx.fillRect(L[n] * cw, L[n + 1] * ch, L[n + 2] * cw, ch);
-    }
-    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
     ctx.font = FONT(scene.fontPx * k); ctx.textBaseline = "top";
     for (let n = 0; n < crests.length; n += 2) {
       const i = crests[n], x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
