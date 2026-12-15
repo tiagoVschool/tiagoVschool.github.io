@@ -1,6 +1,7 @@
 """Regenerate the footer's ASCII skyline assets from scripts/boston-clean.jpg:
 
-- assets/ascii/skyline-{160,240,360,540}.json: precomputed character grids (characters, parts, night and sunset colours)
+- assets/ascii/skyline-{160,240,360,540}.json: precomputed character grids (characters, parts, night and sunset colours,
+  and the footer message's typing data: its lines, where each character ends, the cursor, the sky behind the letters)
 - assets/ascii/skyline-night.webp, skyline-sunset.webp: 1600x727 still fallbacks, drawn from the 360 grid
 
 Run from anywhere:  python scripts/make_ascii.py

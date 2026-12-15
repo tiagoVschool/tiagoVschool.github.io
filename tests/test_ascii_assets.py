@@ -54,19 +54,45 @@ def test_sizes_within_budget():
 # cells, like the 540 grid. Its closure state (cols, rows, scene.part, scene.rgb) was read through a copy
 # of the page patched only to expose it; demo cells map to source px as x * 2000 / cols, y * 1125 / rows.
 
-# Bounding box of the demo's `letters` cells, in source px (centre x 1116.7). Its own drawName on its
-# offscreen sample canvas inks 675.9 x 157.7 source px, centre x 1116.7, from y 147.8 to 305.5.
-DEMO_LETTERS_W, DEMO_LETTERS_H = 677.8, 165.4
+LINES = ("THANKS FOR", "STOPPING BY...")
 
-def test_name_has_the_demos_scale():
-    g = load(540); parts = base64.b64decode(g["parts"]); L = g["partNames"].index("letters")
-    cells = [i for i, p in enumerate(parts) if p == L]
-    xs, ys = [i % g["cols"] for i in cells], [i // g["cols"] for i in cells]
-    x0, x1 = min(xs) * 2000 / g["cols"], (max(xs) + 1) * 2000 / g["cols"]
-    y0, y1 = min(ys) * 909 / g["rows"] + 130, (max(ys) + 1) * 909 / g["rows"] + 130
-    assert abs((x1 - x0) / DEMO_LETTERS_W - 1) <= 0.06, x1 - x0
-    assert abs((y1 - y0) / DEMO_LETTERS_H - 1) <= 0.06, y1 - y0
-    assert abs((x0 + x1) / 2 / 1120 - 1) <= 0.01, (x0 + x1) / 2
+def letter_cells(g):
+    parts = base64.b64decode(g["parts"]); L = g["partNames"].index("letters")
+    return [i for i, p in enumerate(parts) if p == L]
+
+def test_message_is_two_lines_at_the_set_size():
+    for c in GRIDS:
+        g = load(c); cols, rows, t = g["cols"], g["rows"], g["text"]
+        row_px = 909 / rows
+        l0, l1 = t["lines"]
+        cap = (l0["row1"] - l0["row0"] + 1) * row_px          # "THANKS FOR" has no descenders
+        if c == 160:   # never under 3.2 rows: the phone grid keeps the first mockup's size
+            assert l0["row1"] - l0["row0"] + 1 >= 3.2 and abs(cap - 70) <= row_px, cap
+        else:
+            assert abs(cap - 51) <= row_px + 3, (c, cap)
+        assert l1["row0"] > l0["row1"], (c, t["lines"])
+        for k, line in enumerate(t["lines"]):
+            xs = [i % cols for i in letter_cells(g) if line["row0"] <= i // cols <= line["row1"]]
+            assert abs((min(xs) + max(xs) + 1) / 2 * 2000 / cols / 1120 - 1) <= 0.01, (c, k)
+
+def test_text_block_matches_the_letters():
+    for c in GRIDS:
+        g = load(c); cols, t = g["cols"], g["text"]
+        assert len(t["stops"]) == sum(len(line) for line in LINES)
+        for k in range(2):
+            xs = [x for line, x in t["stops"] if line == k]
+            assert len(xs) == len(LINES[k]) and xs == sorted(xs), (c, k, xs)
+        cells = letter_cells(g)
+        for i in cells:
+            x, y = i % cols, i // cols
+            home = [k for k, line in enumerate(t["lines"]) if line["row0"] <= y <= line["row1"]]
+            assert len(home) == 1, (c, x, y)
+            last = max(xx for line, xx in t["stops"] if line == home[0])
+            assert t["lines"][home[0]]["x0"] <= x < last, (c, x, y)
+        u = t["under"]
+        assert len(u["chars"]) == len(cells) and all(32 <= ord(ch) <= 126 for ch in u["chars"])
+        assert len(base64.b64decode(u["night"])) == len(base64.b64decode(u["sunset"])) == 2 * len(cells)
+        assert t["cursor"]["w"] >= 2 and 33 <= ord(t["cursor"]["ch"]) <= 126 and len(t["cursor"]["rgb"]) == 3
 
 # Mean luminance (0.2126 R + 0.7152 G + 0.0722 B) of the demo's night colours over its `building` and
 # `window` cells whose centres fall inside each tower's source rectangle (x0, y0, x1, y1).

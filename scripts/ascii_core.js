@@ -7,7 +7,11 @@
 // Coordinates below marked "source" are pixels of the uncropped 2000 x 1125 illustration.
 (() => {
   const SRC_W = 2000, SRC_H = 1125, CROP_Y = 130, CROP_H = 909;     // the band is source rows 130-1039 (2.2:1)
-  const NAME = { text: "TIAGO.", x: 1120, baseline: 304, size: 214 };   // source pixels
+  // The footer's message, typed out at runtime by js/skyline/typing.js. Source pixels, Arial Black capitals,
+  // centred where the name used to be, caps from y 165, each line 1.32 cap heights below the last. The font is
+  // 71 px, but never so small that a capital spans under 3.2 grid rows, where the letters break up into stray
+  // glyphs (on the phone's 160 grid that makes it about 97 px).
+  const TEXT = { lines: ["THANKS FOR", "STOPPING BY..."], x: 1120, capTop: 165, size: 71, minCapRows: 3.2, lead: 1.32 };
   const SX = 4, SY = 6;                                  // samples per character cell for shape matching
   const CONTRAST = 60, GLOW = 55, CELL_H = 1.05;         // cell height = 1.05 x font size
   const BG = "#0b0b0b";
@@ -150,33 +154,55 @@
       C[i] = nearest(v, T);
     }
 
-    // our own name, in the sky between the towers (TAG 2), drawn on the sample grid like the demo's drawName.
-    // A sample is not square in source pixels (it is 1.5 x cellRatio, about 0.84, as wide as it is tall), and
-    // the demo sizes the name as a fraction of the sample canvas HEIGHT, so the size and baseline take the
-    // vertical scale and only x takes the horizontal one.
+    // the message, in the sky between the towers (TAG 2), drawn on the sample grid like the demo's drawName,
+    // one line at a time so each letter cell knows its line. A sample is not square in source pixels (it is
+    // 1.5 x cellRatio, about 0.84, as wide as it is tall), and the demo sizes text as a fraction of the sample
+    // canvas HEIGHT, so the size and baselines take the vertical scale and only x takes the horizontal one.
+    // For typing it also records where each character ends (stops, in columns: a letter cell belongs to the
+    // first character of its line that ends to its right) and keeps the scene behind every letter cell.
     const TAG = new Uint8Array(n);
+    const underC = C.slice(), underM = M.slice();       // the scene before the letters cover it
+    const text = { lines: [], stops: [] };
     {
       const sx = W / SRC_W, sy = H / CROP_H;             // sample px per source px, across and down
-      o.fillStyle = "#fff"; o.fillRect(0, 0, W, H);
-      o.fillStyle = "#000";
-      o.font = `800 ${Math.round(NAME.size * sy)}px "Arial Black", Arial, sans-serif`;
-      o.textAlign = "center"; o.textBaseline = "alphabetic";
-      o.fillText(NAME.text, NAME.x * sx, (NAME.baseline - CROP_Y) * sy);
-      const np = o.getImageData(0, 0, W, H).data;
-      for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-        const v = new Float32Array(SX * SY); let cov = 0;
-        for (let sy = 0; sy < SY; sy++) for (let sx = 0; sx < SX; sx++) {
-          const ink = 1 - np[((cy * SY + sy) * W + cx * SX + sx) * 4] / 255; v[sy * SX + sx] = ink; cov += ink;
+      const rowPx = CROP_H / rows;                       // source px per grid row
+      o.font = '800 100px "Arial Black", Arial, sans-serif';
+      const capRatio = o.measureText("H").actualBoundingBoxAscent / 100;
+      const size = Math.max(TEXT.size, TEXT.minCapRows * rowPx / capRatio), cap = capRatio * size;
+      o.font = `800 ${Math.round(size * sy)}px "Arial Black", Arial, sans-serif`;
+      o.textAlign = "left"; o.textBaseline = "alphabetic";
+      TEXT.lines.forEach((line, k) => {
+        const baseline = (TEXT.capTop + cap * (1 + k * TEXT.lead) - CROP_Y) * sy;
+        const start = TEXT.x * sx - o.measureText(line).width / 2;   // centred
+        o.fillStyle = "#fff"; o.fillRect(0, 0, W, H);
+        o.fillStyle = "#000"; o.fillText(line, start, baseline);
+        const np = o.getImageData(0, 0, W, H).data;
+        let row0 = rows, row1 = -1, x0 = cols, inkEnd = 0;
+        for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+          const v = new Float32Array(SX * SY); let cov = 0;
+          for (let sy = 0; sy < SY; sy++) for (let sx = 0; sx < SX; sx++) {
+            const ink = 1 - np[((cy * SY + sy) * W + cx * SX + sx) * 4] / 255; v[sy * SX + sx] = ink; cov += ink;
+          }
+          cov /= SX * SY;
+          if (cov < 0.12) continue;
+          const i = cy * cols + cx;
+          C[i] = nearest(v, T); M[i] = 0.55 + cov * 0.45; TAG[i] = 2;
+          row0 = Math.min(row0, cy); row1 = Math.max(row1, cy); x0 = Math.min(x0, cx); inkEnd = Math.max(inkEnd, cx + 1);
         }
-        cov /= SX * SY;
-        if (cov < 0.12) continue;
-        const i = cy * cols + cx;
-        C[i] = nearest(v, T); M[i] = 0.55 + cov * 0.45; TAG[i] = 2;
-      }
+        text.lines.push({ x0, row0, row1 });
+        for (let j = 1; j <= line.length; j++) {
+          const end = Math.round((start + o.measureText(line.slice(0, j)).width) / SX);
+          text.stops.push([k, j === line.length ? Math.max(end, inkEnd) : end]);   // the last one takes any overhang
+        }
+      });
+      // the cursor: a block as tall as the capitals, 0.62 of a cap height wide, of the most fully inked glyph
+      text.cursor = { w: Math.max(2, Math.round(0.62 * cap / (SRC_W / cols))), gap: 1,
+                      ch: nearest(new Float32Array(SX * SY).fill(1), T), rgb: PAL.letters[1] };
     }
 
     // classify every cell into a part of the scene, then colour it
     const night = new Uint8Array(n * 3), sunset = new Uint8Array(n * 3), part = new Uint8Array(n);
+    const underChars = [], underNight = [], underSunset = [];   // the scene behind each letter cell, in cell order
     const satAt = (i) => { const r = Pc[i * 3], g = Pc[i * 3 + 1], bl = Pc[i * 3 + 2], mx = Math.max(r, g, bl); return mx ? (mx - Math.min(r, g, bl)) / mx : 0; };
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       const i = y * cols + x, fx = x / cols, Y = CROP_Y + (y / rows) * CROP_H, fy = Y / SRC_H, l = Lc[i];
@@ -188,8 +214,7 @@
       }
       m /= k; const sd = Math.sqrt(Math.max(0, sq / k - m * m));
       let p;
-      if (TAG[i] === 2) p = "letters";
-      else if (fy >= 0.695) {                            // river band, from the traced map; colour only for lamps and sails
+      if (fy >= 0.695) {                            // river band, from the traced map; colour only for lamps and sails
         const r = regionAt(fx * SRC_W, Y), white = satAt(i) < 0.22 && l > 0.6;
         if (white && r !== "bridge") p = "boat";
         else if (l > 0.72 && l > m + 0.12 && r !== "water") p = "lamp";
@@ -200,6 +225,15 @@
       else if (fy >= 0.6 && l < 0.33) p = "tree";
       else if (l > m + 0.16 && fy > 0.25) p = "window";
       else p = "building";
+      if (TAG[i] === 2) {                                // a letter: keep what it covers, coloured as its own part
+        const [ua, ub] = PAL[p], uf = Math.min(1, Math.max(0, underM[i]));
+        underChars.push(underC[i]);
+        for (let c = 0; c < 3; c++) {
+          underNight.push(Math.round(ua[c] + (ub[c] - ua[c]) * uf));
+          underSunset.push(Math.min(255, Math.round(Pc[i * 3 + c] * 1.35 + 12)));
+        }
+        p = "letters";
+      }
       part[i] = PART_NAMES.indexOf(p);
       const [a, b] = PAL[p], f = Math.min(1, Math.max(0, M[i]));
       for (let c = 0; c < 3; c++) {
@@ -208,8 +242,10 @@
       }
     }
 
+    const u = underChars.length;
+    text.under = { chars: underChars.join(""), night: rgb565(underNight, u), sunset: rgb565(underSunset, u) };
     return { v: 1, cols, rows, waterRow, cellRatio: +cellRatio.toFixed(4), chars: C.join(""),
-             parts: b64(part), partNames: PART_NAMES, night: rgb565(night, n), sunset: rgb565(sunset, n) };
+             parts: b64(part), partNames: PART_NAMES, night: rgb565(night, n), sunset: rgb565(sunset, n), text };
   };
 
   // The still scene at w x h: each cell stretched to fill the band, glow baked in as the demo's compose does.
