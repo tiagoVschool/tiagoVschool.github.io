@@ -1,8 +1,8 @@
 """Regenerate the site's two derived images:
 
-- assets/tiago.webp: the About photo, 800 px wide, from assets/tiago.jpg
-- assets/cover.webp: the cover photo, 640x800 (the 4:5 the page shows), from assets/cover.jpg (its first 8 columns,
-  a dark screenshot edge, are trimmed off)
+- assets/cover.webp: the cover photo, 800 px wide, from assets/cover.jpg
+- assets/about.webp: the About photo, 800x1000 (the 4:5 the page shows), from assets/about.jpg (its first
+  8 columns, a dark screenshot edge, are trimmed off)
 - assets/og.jpg: the 1200x630 link-preview card, cropped from scripts/og-source.jpg
 
 Run from anywhere:  python scripts/make_assets.py
@@ -52,8 +52,8 @@ def main():
         browser = p.chromium.launch()
         page = browser.new_page()
         page.set_content("<canvas></canvas>")
-        encode(page, "assets/tiago.jpg", "assets/tiago.webp", 800)
-        encode(page, "assets/cover.jpg", "assets/cover.webp", 640, 800, left=8)
+        encode(page, "assets/cover.jpg", "assets/cover.webp", 800)
+        encode(page, "assets/about.jpg", "assets/about.webp", 800, 1000, left=8)
         encode(page, "scripts/og-source.jpg", "assets/og.jpg", 1200, 630, "image/jpeg", 0.85)
         browser.close()
 

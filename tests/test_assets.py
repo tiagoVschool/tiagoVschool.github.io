@@ -4,7 +4,7 @@ from helpers import ROOT
 
 
 def test_photo_webp_small():
-    for name in ("tiago.webp", "cover.webp"):
+    for name in ("cover.webp", "about.webp"):
         f = ROOT / "assets" / name
         assert f.exists() and f.stat().st_size <= 120_000, name
 
@@ -39,13 +39,16 @@ def test_page_weight_under_400kb(open_page):
 def test_jpg_never_loaded(open_page):
     p = open_page()
     assert not p.evaluate(
-        "performance.getEntriesByType('resource').some(r => /(tiago|cover)\\.jpg$/.test(r.name))")
+        "performance.getEntriesByType('resource').some(r => /(cover|about|tiago)\\.jpg$/.test(r.name))")
 
 
 def test_cover_and_about_show_different_photos(open_page):
     p = open_page()
     assert p.get_attribute(".intro__photo", "src") == "assets/cover.webp"
-    assert p.get_attribute(".about__photo", "src") == "assets/tiago.webp"
+    assert p.get_attribute(".about__photo", "src") == "assets/about.webp"
+    # the headshot (wider than tall) on the cover; the street photo (4:5 portrait) in About
+    assert int(p.get_attribute(".intro__photo", "width")) > int(p.get_attribute(".intro__photo", "height"))
+    assert int(p.get_attribute(".about__photo", "width")) / int(p.get_attribute(".about__photo", "height")) == 0.8
 
 
 def test_photo_dimensions_match_file(open_page):

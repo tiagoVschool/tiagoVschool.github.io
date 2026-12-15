@@ -40,8 +40,8 @@ first. Jobs use `timeline__item timeline__item--compact`; the education card is 
 line adjusts itself for 2 to 8 entries.
 
 **Swap a photo.** The cover and About have their own photos. Put the new one at
-`assets/cover.jpg` (cover) or `assets/tiago.jpg` (About), run `python scripts/make_assets.py`
-to write `assets/cover.webp` (640×800) and `assets/tiago.webp`, then set that `<img>`'s
+`assets/cover.jpg` (cover) or `assets/about.jpg` (About), run `python scripts/make_assets.py`
+to write `assets/cover.webp` and `assets/about.webp` (800×1000), then set that `<img>`'s
 `width` and `height` in `index.html` to the new `.webp` size. The original `.jpg` files are
 never loaded by the page, nor committed.
 

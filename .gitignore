@@ -3,9 +3,9 @@
 # python
 __pycache__/
 .pytest_cache/
-# original color photos; the site only loads assets/tiago.webp and assets/cover.webp
-assets/tiago.jpg
+# original color photos; the site only loads assets/cover.webp and assets/about.webp
 assets/cover.jpg
+assets/about.jpg
 # local editor/preview config
 .claude/
 # design doc and build plan stay private (kept locally)
