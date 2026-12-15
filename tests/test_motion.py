@@ -1,7 +1,6 @@
 """Task 5: mask reveals and the timeline line."""
 import re
 
-import pytest
 from playwright.sync_api import expect
 
 from helpers import is_readable
@@ -59,61 +58,23 @@ def test_landing_on_a_link_reveals_that_section(open_page):
     assert animations(p, ".intro__title") == 1
 
 
-# On screen and not hidden. A photo mid-wipe counts: its opacity is already 1.
-SHOWN = """sel => { const e = document.querySelector(sel), r = e.getBoundingClientRect();
-    return r.bottom > 0 && r.top < innerHeight && parseFloat(getComputedStyle(e).opacity) > 0; }"""
-STEP = """async y => { scrollTo({top: y, behavior: 'instant'});
-    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-    await new Promise(r => setTimeout(r)); }"""
-
-
-@pytest.mark.parametrize("w,h,mobile", [(1280, 800, False), (1710, 960, False), (844, 390, True)])
-def test_the_two_photos_take_turns(open_page, w, h, mobile):
-    p = open_page(width=w, height=h, mobile=mobile); p.wait_for_timeout(500)
-    about = round(p.evaluate("document.getElementById('about').getBoundingClientRect().top + scrollY"))
-    down = list(range(0, about, 24)) + [about]
-    for y in down + down[::-1]:
-        p.evaluate(STEP, y)
-        cover, own = p.evaluate(SHOWN, ".intro__photo"), p.evaluate(SHOWN, ".about__photo")
-        assert not (cover and own), y
-        if y == about: assert own, "About's photo shows once the cover has gone"
-    p.wait_for_timeout(400)   # About's photo fades out (300 ms) before the cover's comes back
-    assert p.evaluate(SHOWN, ".intro__photo"), "back on the cover, its photo shows again"
-
-
 TOP = "sel => document.querySelector(sel).getBoundingClientRect().top + scrollY"
-OPACITY = "sel => parseFloat(getComputedStyle(document.querySelector(sel)).opacity)"
 
 
-def test_the_cover_photo_hands_over_early(open_page):
-    # A fifth of a screen down, the cover photo fades out; About's photo then shows as soon
-    # as enough of it is in view, well before the cover has scrolled away.
+def test_the_photos_no_longer_take_turns(open_page):
+    # Two different photos now: the cover's stays while the cover is on screen, and About's shows
+    # as soon as it's in view, even with the cover still showing.
     p = open_page(width=1710, height=960); p.wait_for_timeout(500)
-    p.evaluate("scrollTo({top: 240, behavior: 'instant'})"); p.wait_for_timeout(50)
-    assert "is-revealed" not in p.get_attribute(".intro__photo", "class")
-    assert animations(p, ".intro__photo") == 1   # fading, not blinking out
-    p.wait_for_timeout(400)
-    assert p.evaluate(OPACITY, ".intro__photo") == 0
+    p.evaluate("scrollTo({top: 480, behavior: 'instant'})"); p.wait_for_timeout(400)
+    assert "is-revealed" in p.get_attribute(".intro__photo", "class")
     photo_top = p.evaluate(TOP, ".about__photo")
     photo_h = p.evaluate("document.querySelector('.about__photo').offsetHeight")
     y = round(photo_top - 960 + 0.5 * photo_h)   # half of About's photo in view
-    assert y < p.evaluate("document.querySelector('.intro').offsetHeight") - 200   # the cover is still on screen
     p.evaluate("y => scrollTo({top: y, behavior: 'instant'})", y); p.wait_for_timeout(100)
     assert "is-revealed" in p.get_attribute(".about__photo", "class")
-    p.evaluate("scrollTo({top: 0, behavior: 'instant'})"); p.wait_for_timeout(600)
-    assert p.evaluate(OPACITY, ".intro__photo") == 1 and p.evaluate(OPACITY, ".about__photo") == 0
-
-
-@pytest.mark.parametrize("w,h,mobile", [(1710, 960, False), (1280, 560, False), (844, 390, True)])
-def test_the_cover_photo_keeps_its_turn_for_a_fifth_of_a_screen(open_page, w, h, mobile):
-    # Measured in screens scrolled, so a cover taller than the screen (short windows, landscape
-    # phones) still shows its photo at the top.
-    p = open_page(width=w, height=h, mobile=mobile); p.wait_for_timeout(500)
-    assert "is-revealed" in p.get_attribute(".intro__photo", "class")
-    p.evaluate("y => scrollTo({top: y, behavior: 'instant'})", round(0.15 * h)); p.wait_for_timeout(100)
-    assert "is-revealed" in p.get_attribute(".intro__photo", "class")
-    p.evaluate("y => scrollTo({top: y, behavior: 'instant'})", round(0.25 * h)); p.wait_for_timeout(100)
-    assert "is-revealed" not in p.get_attribute(".intro__photo", "class")
+    cover_bottom = p.evaluate("document.querySelector('.intro__photo').getBoundingClientRect().bottom")
+    if cover_bottom > 0:
+        assert "is-revealed" in p.get_attribute(".intro__photo", "class")
 
 
 def test_intro_reveal_done_within_400ms(open_page):        # Doherty

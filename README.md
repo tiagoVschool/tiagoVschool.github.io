@@ -39,10 +39,11 @@ h3's `id`. The comment above the first project lists them. A project with no pub
 first. Jobs use `timeline__item timeline__item--compact`; the education card is full-size. The
 line adjusts itself for 2 to 8 entries.
 
-**Swap the photo.** Put the new photo at `assets/tiago.jpg`, run
-`python scripts/make_assets.py` to write `assets/tiago.webp`, then set `width` and `height`
-on both photo `<img>` tags in `index.html` to the new `tiago.webp` size. The original
-`tiago.jpg` is never loaded by the page.
+**Swap a photo.** The cover and About have their own photos. Put the new one at
+`assets/cover.jpg` (cover) or `assets/tiago.jpg` (About), run `python scripts/make_assets.py`
+to write `assets/cover.webp` (640×800) and `assets/tiago.webp`, then set that `<img>`'s
+`width` and `height` in `index.html` to the new `.webp` size. The original `.jpg` files are
+never loaded by the page, nor committed.
 
 **Change the link-preview card.** Replace `scripts/og-source.jpg` (any size; it is cropped
 to the centre) and run `python scripts/make_assets.py` to write the 1200×630

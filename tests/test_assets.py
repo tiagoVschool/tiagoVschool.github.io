@@ -4,8 +4,9 @@ from helpers import ROOT
 
 
 def test_photo_webp_small():
-    f = ROOT / "assets/tiago.webp"
-    assert f.exists() and f.stat().st_size <= 120_000
+    for name in ("tiago.webp", "cover.webp"):
+        f = ROOT / "assets" / name
+        assert f.exists() and f.stat().st_size <= 120_000, name
 
 
 def test_preview_card_is_a_1200x630_jpeg(open_page):
@@ -38,14 +39,21 @@ def test_page_weight_under_400kb(open_page):
 def test_jpg_never_loaded(open_page):
     p = open_page()
     assert not p.evaluate(
-        "performance.getEntriesByType('resource').some(r => r.name.endsWith('tiago.jpg'))")
+        "performance.getEntriesByType('resource').some(r => /(tiago|cover)\\.jpg$/.test(r.name))")
+
+
+def test_cover_and_about_show_different_photos(open_page):
+    p = open_page()
+    assert p.get_attribute(".intro__photo", "src") == "assets/cover.webp"
+    assert p.get_attribute(".about__photo", "src") == "assets/tiago.webp"
 
 
 def test_photo_dimensions_match_file(open_page):
     p = open_page()
-    w, h = p.evaluate("(() => { const i = document.querySelector('.about__photo');"
-                      " return [i.naturalWidth, i.naturalHeight]; })()")
+    p.locator(".about__photo").scroll_into_view_if_needed()   # it loads lazily
     for sel in (".intro__photo", ".about__photo"):
+        p.wait_for_function("s => document.querySelector(s).complete", arg=sel)
+        w, h = p.evaluate("s => { const i = document.querySelector(s); return [i.naturalWidth, i.naturalHeight]; }", sel)
         assert p.get_attribute(sel, "width") == str(w), sel
         assert p.get_attribute(sel, "height") == str(h), sel
     assert p.get_attribute(".intro__photo", "fetchpriority") == "high"
