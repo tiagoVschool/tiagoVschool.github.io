@@ -32,6 +32,9 @@
      Each reveal then starts fully clipped, so there is no fade. */
   .js :is([data-reveal="mask"], [data-reveal="wipe"]):not(.is-revealed) { opacity: 0; }
   .js [data-reveal="draw"]:not(.is-revealed) path { stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+  /* A photo whose turn ends while it's on screen (js/reveal.js) fades out rather than blink.
+     Only on the way out: the reveal itself has no transition, so it still starts fully clipped. */
+  .js [data-reveal="wipe"]:not(.is-revealed) { transition: opacity 300ms var(--ease); }
 
   /* Revealed: plays each time the class arrives. backwards keeps each piece hidden through its delay. */
   .js [data-reveal="mask"].is-revealed { animation: reveal-mask 600ms var(--ease) backwards; }
