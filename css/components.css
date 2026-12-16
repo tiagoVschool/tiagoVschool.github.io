@@ -127,6 +127,61 @@
   .no-js #menu a { min-height: 44px; padding-inline: 9px; font-size: 0.8125rem; color: var(--muted); }
 }
 
+/* ---------- Edge blur: the page softens as it scrolls under the pill ----------
+   After Skiper UI's "skiper41" (credited in the footer), in three layers: each blurs a
+   little more toward the screen edge, so the blur builds up without the ghosted double
+   image one faded layer leaves. A tint fades what passes under toward the page colour.
+   The band ends where the page's own space for the pill ends (the cover's top padding;
+   on phones, the body's bottom padding), so it never sits on text at the top of the page
+   or at the very bottom. The layers are siblings in a plain box: a mask or filter on the
+   box would stop their blur from seeing the page behind it. */
+.edge-blur {
+  --edge-h: calc(16px + var(--nav-h) + 24px);   /* the pill sits 16 px from the top */
+  --edge-in: to top;                             /* from the band's inner side to the screen edge */
+  position: fixed;
+  z-index: 49;   /* under the pill nav (50) and an open project's dim (55) */
+  inset: 0 0 auto;
+  height: var(--edge-h);
+  pointer-events: none;
+}
+.edge-blur > span,
+.edge-blur::after {
+  position: absolute;
+  inset: 0;
+}
+.edge-blur > span {
+  -webkit-backdrop-filter: blur(var(--blur));
+  backdrop-filter: blur(var(--blur));
+  -webkit-mask-image: linear-gradient(var(--edge-in), transparent var(--from), #000 var(--to));
+  mask-image: linear-gradient(var(--edge-in), transparent var(--from), #000 var(--to));
+}
+/* js/edge-blur.js: over the running skyline the blur steps aside and only the tint stays. */
+.edge-blur.is-over-art > span { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .edge-blur > span { transition: opacity 200ms var(--ease), visibility 0s linear; }
+  .edge-blur.is-over-art > span { transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+}
+.edge-blur > span:nth-child(1) { --blur: 1px; --from: 0%; --to: 35%; }
+.edge-blur > span:nth-child(2) { --blur: 2px; --from: 30%; --to: 65%; }
+.edge-blur > span:nth-child(3) { --blur: 4px; --from: 60%; --to: 95%; }
+.edge-blur::after {
+  content: "";
+  background: linear-gradient(var(--edge-in), transparent, color-mix(in srgb, var(--bg) 70%, transparent));
+}
+@media (max-width: 767px) {
+  .edge-blur {
+    --edge-h: calc(var(--nav-h) + 24px + env(safe-area-inset-bottom, 0px));   /* = body's padding-bottom */
+    --edge-in: to bottom;
+    inset: auto 0 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .edge-blur > span { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* keep only the tint */
+}
+@media print {
+  .edge-blur { display: none; }
+}
+
 /* ---------- Buttons ---------- */
 
 .btn {

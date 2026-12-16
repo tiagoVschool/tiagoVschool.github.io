@@ -229,3 +229,102 @@ def test_footer_credits_skiper_ui(open_page):
     p = open_page()
     credit = p.locator('.footer-legal a[href^="https://skiper-ui.com"]')
     expect(credit).to_have_count(1)
+
+
+# Edge blur (Skiper UI's "skiper41"): a band at the pill's screen edge softens what scrolls
+# under it. Top on desktop, bottom on phones, where the pill is.
+EDGE = """() => {
+    const e = document.querySelector('.edge-blur');
+    if (!e) return null;
+    const s = getComputedStyle(e), r = e.getBoundingClientRect(), n = document.getElementById('nav');
+    const filters = [...e.children].map((c) => getComputedStyle(c).backdropFilter);
+    return {top: r.top, bottom: r.bottom, height: r.height, vh: innerHeight,
+            nav: n.getBoundingClientRect().toJSON(), filters, display: s.display,
+            position: s.position, z: +s.zIndex, navZ: +getComputedStyle(n).zIndex,
+            pointer: s.pointerEvents, hidden: e.getAttribute('aria-hidden')};
+}"""
+
+
+@pytest.mark.parametrize("phone", [False, True])
+def test_edge_blur_sits_behind_the_pill(open_page, phone):
+    p = open_page(**PHONE) if phone else open_page()
+    e = p.evaluate(EDGE)
+    assert e, "no .edge-blur"
+    assert e["position"] == "fixed" and len(e["filters"]) == 3, e
+    assert all("blur(" in f for f in e["filters"]), e
+    assert e["z"] < e["navZ"] and e["pointer"] == "none" and e["hidden"] == "true", e
+    if phone:
+        assert e["bottom"] == e["vh"] and e["top"] < e["nav"]["top"], e   # reaches past the pill
+    else:
+        assert e["top"] == 0 and e["bottom"] > e["nav"]["bottom"], e
+
+
+def test_edge_blur_lets_clicks_through(open_page):
+    p = open_page()
+    hit = p.evaluate("document.elementFromPoint(20, 40).closest('.edge-blur')")
+    assert hit is None
+
+
+def test_edge_blur_clear_of_text_at_rest(open_page):
+    # Desktop, at the top: the cover's first line starts below the band.
+    p = open_page()
+    band = p.evaluate(EDGE)
+    first = p.evaluate("""Math.min(...[...document.querySelectorAll('.intro > *')]
+        .map(e => e.getBoundingClientRect().top))""")
+    assert first >= band["bottom"], (first, band)
+    # Phone, at the very end: the last line of the page ends above the band.
+    p = open_page(**PHONE)
+    p.evaluate(SCROLL_TO_END)
+    p.wait_for_timeout(100)
+    band = p.evaluate(EDGE)
+    last = p.evaluate("""(() => { const r = document.createRange();
+        r.selectNodeContents(document.querySelector('.footer-legal'));
+        return r.getBoundingClientRect().bottom; })()""")
+    assert last <= band["top"], (last, band)
+
+
+def test_edge_blur_stays_under_an_open_project(open_page):
+    p = open_page()
+    dim = p.evaluate("+getComputedStyle(document.querySelector('.stage-dim')).zIndex")
+    assert p.evaluate(EDGE)["z"] < dim
+
+
+def test_edge_blur_left_out_of_print(open_page):
+    p = open_page()
+    p.emulate_media(media="print")
+    assert p.evaluate(EDGE)["display"] == "none"
+
+
+def test_edge_blur_drops_the_blur_for_reduced_transparency(open_page):
+    p = open_page()
+    cdp = p.context.new_cdp_session(p)
+    cdp.send("Emulation.setEmulatedMedia",
+             {"features": [{"name": "prefers-reduced-transparency", "value": "reduce"}]})
+    assert p.evaluate(EDGE)["filters"] == ["none"] * 3
+
+
+# Re-blurring the running skyline every frame is the costliest thing the page can ask for
+# (frames drop without a GPU), so the blur layers step aside while the art is under the band.
+EDGE_STATE = """() => [document.querySelector('.edge-blur').classList.contains('is-over-art'),
+    getComputedStyle(document.querySelector('.edge-blur > span')).visibility]"""
+PUT_ART_AT = """y => { const r = document.querySelector('.footer-band').getBoundingClientRect();
+    window.scrollTo({top: scrollY + r.top - y, behavior: 'instant'}); }"""
+PUT_ART_BOTTOM_AT = """y => { const r = document.querySelector('.footer-band').getBoundingClientRect();
+    window.scrollTo({top: scrollY + r.bottom - y, behavior: 'instant'}); }"""
+
+
+@pytest.mark.parametrize("phone", [False, True])
+def test_edge_blur_steps_aside_over_the_skyline(open_page, phone):
+    # Desktop: only a wide, short window lets the art scroll up into the band (the band is
+    # 16:7.3, so at 1280 x 800 the page ends first).
+    p = open_page(**PHONE, reduced_motion="reduce") if phone \
+        else open_page(width=1600, height=800, reduced_motion="reduce")
+    vh = p.evaluate("innerHeight")
+    under, clear = ((PUT_ART_BOTTOM_AT, vh - 20), (PUT_ART_BOTTOM_AT, vh - 200)) if phone \
+        else ((PUT_ART_AT, 40), (PUT_ART_AT, 300))
+    p.evaluate(under[0], under[1])
+    p.wait_for_function(f"({EDGE_STATE})()[0]", timeout=3000)
+    assert p.evaluate(EDGE_STATE) == [True, "hidden"]
+    p.evaluate(clear[0], clear[1])
+    p.wait_for_function(f"!({EDGE_STATE})()[0]", timeout=3000)
+    assert p.evaluate(EDGE_STATE) == [False, "visible"]
