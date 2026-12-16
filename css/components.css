@@ -675,10 +675,17 @@ html:not(.no-js) .email-fallback { display: none; }
   .has-open-project .stage-dim { transition-delay: 0s; }
   ::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: var(--ease); }
 }
-/* Theme switch: js/theme.js grows the new page out of the toggle as a circle, over the old
-   page held still. */
+/* Theme switch: the new page grows out of the toggle as a circle, over the old page held
+   still. js/theme.js sets the circle's centre and final radius. The circle is a CSS animation
+   so it ends with its own transition: a script animation on the snapshot outlived a switch
+   cut short by a second one, and Chrome crashed the tab when the next transition began. */
 .theme-wipe::view-transition-old(root),
 .theme-wipe::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-wipe::view-transition-new(root) { animation: theme-wipe 650ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes theme-wipe {
+  from { clip-path: circle(0px at var(--wipe-x) var(--wipe-y)); }
+  to { clip-path: circle(var(--wipe-r) at var(--wipe-x) var(--wipe-y)); }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

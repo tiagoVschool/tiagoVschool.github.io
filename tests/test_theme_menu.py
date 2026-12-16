@@ -1,3 +1,5 @@
+import re
+
 from playwright.sync_api import expect
 
 from helpers import is_readable
@@ -146,15 +148,24 @@ def test_menu_gives_way_to_projects(open_page):
 
 
 # Theme switch wipe (Skiper UI's "skiper26"): the new theme grows out of the toggle as a circle.
-WIPE = """() => {
-  const a = document.documentElement.getAnimations({subtree: true})
-    .find((a) => a.effect?.pseudoElement === '::view-transition-new(root)');
+# The running circle: an animation on the new page's snapshot that moves its clip-path.
+CIRCLE = """() => document.documentElement.getAnimations({subtree: true}).find((a) =>
+  a.effect?.pseudoElement === '::view-transition-new(root)' && a.playState === 'running'
+  && a.effect.getKeyframes().some((k) => k.clipPath))"""
+# Its clip as drawn at the first and last moment, read by seeking it there and back.
+WIPE = f"""() => {{
+  const a = ({CIRCLE})();
   if (!a) return null;
-  const k = a.effect.getKeyframes();
+  const duration = a.effect.getComputedTiming().duration;
+  const now = a.currentTime;
   const nums = (s) => (s.match(/-?[\\d.]+/g) || []).map(Number);
-  return {from: nums(k[0].clipPath), to: nums(k.at(-1).clipPath),
-          duration: a.effect.getTiming().duration};
-}"""
+  const clipAt = (t) => {{ a.currentTime = t; return nums(getComputedStyle(
+    document.documentElement, '::view-transition-new(root)').clipPath); }};
+  const wipe = {{from: clipAt(0), to: clipAt(duration - 0.01), duration}};
+  a.currentTime = now;
+  return wipe;
+}}"""
+MID_WIPE = f"(() => {{ const a = ({CIRCLE})(); return !!a && a.currentTime >= 150; }})()"
 IN_TRANSITION = "document.documentElement.matches(':active-view-transition')"
 
 
@@ -195,10 +206,49 @@ def test_quick_double_switch_lands_back_where_it_started(open_page):
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.focus("#theme-toggle")
-    p.keyboard.press("Enter"); p.keyboard.press("Enter")   # the second starts mid-wipe
+    p.keyboard.press("Enter"); p.keyboard.press("Enter")   # the second lands before the first's circle starts
     p.wait_for_function(f"!{IN_TRANSITION}")
     p.wait_for_timeout(100)
     assert p.get_attribute("html", "data-theme") == "dark"
     expect(p.locator("#theme-toggle")).to_have_attribute("aria-label", "Switch to light theme")
     assert "theme-wipe" not in (p.get_attribute("html", "class") or "")
     assert errors == []
+
+
+def test_second_switch_mid_wipe_keeps_the_page_alive(open_page):
+    # Space or Enter reaches the toggle while its circle grows (a mouse click there hits the
+    # transition's overlay instead). Chrome 159 used to crash the tab here: STATUS_BREAKPOINT.
+    p = open_page()
+    crashed, errors = [], []
+    p.on("crash", lambda _: crashed.append(True))
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.focus("#theme-toggle")
+    p.keyboard.press("Enter")
+    p.wait_for_function(MID_WIPE)
+    p.keyboard.press("Space")
+    p.wait_for_timeout(1000)
+    assert not crashed, "the tab crashed"
+    p.wait_for_function(f"!{IN_TRANSITION}")
+    assert p.get_attribute("html", "data-theme") == "dark"
+    expect(p.locator("#theme-toggle")).to_have_attribute("aria-label", "Switch to light theme")
+    assert "theme-wipe" not in (p.get_attribute("html", "class") or "")
+    assert errors == []
+
+
+def test_project_opened_mid_wipe_opens_without_the_circle(open_page):
+    # The theme's circle used to carry over onto the project's open animation.
+    p = open_page()
+    crashed = []
+    p.on("crash", lambda _: crashed.append(True))
+    p.focus("#theme-toggle")
+    p.keyboard.press("Enter")
+    p.wait_for_function(MID_WIPE)
+    p.focus(".project[data-project=alltrack] .project__folder")
+    p.keyboard.press("Enter")
+    p.wait_for_function("""document.documentElement.getAnimations({subtree: true}).some((a) =>
+      a.effect?.pseudoElement === '::view-transition-group(project-alltrack)')""")
+    assert p.evaluate(f"!!({CIRCLE})()") is False
+    p.wait_for_function(f"!{IN_TRANSITION}")
+    assert not crashed, "the tab crashed"
+    expect(p.locator(".project[data-project=alltrack]")).to_have_class(re.compile(r"\bis-open\b"))
+    assert p.get_attribute("html", "data-theme") == "light"

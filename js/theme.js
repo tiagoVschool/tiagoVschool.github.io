@@ -1,5 +1,4 @@
 const KEY = "theme";
-const WIPE_MS = 650;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let wiping = null;   // the theme switch now animating, if any
 
@@ -18,14 +17,12 @@ function wipe(button, change) {
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  root.classList.add("theme-wipe");   // components.css: no crossfade, the circle does it
+  root.style.setProperty("--wipe-x", `${x}px`);
+  root.style.setProperty("--wipe-y", `${y}px`);
+  root.style.setProperty("--wipe-r", `${radius}px`);
+  root.classList.add("theme-wipe");   // components.css draws the circle
   const t = (wiping = document.startViewTransition(change));
-  t.ready
-    .then(() => root.animate(
-      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-      { duration: WIPE_MS, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
-    ))
-    .catch(() => {});   // skipped by a second switch: the change still happened
+  t.ready.catch(() => {});   // skipped by a second switch: the change still happened
   t.finished.catch(() => {}).finally(() => {
     if (wiping === t) root.classList.remove("theme-wipe");   // not while a newer one runs
   });
