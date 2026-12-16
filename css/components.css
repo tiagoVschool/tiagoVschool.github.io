@@ -546,6 +546,11 @@ html:not(.no-js) .email-fallback { display: none; }
     transition: background-color 180ms var(--ease), border-color 180ms var(--ease),
       text-decoration-color 180ms var(--ease);
   }
+  .footer-cols nav a::before,
+  .footer-bye a::before { transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .footer-cols nav a::after {
+    transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1), transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 
 /* ---------- Phone menu: the pill grows upward into the menu ---------- */

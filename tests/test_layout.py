@@ -177,3 +177,55 @@ def test_skip_link_is_first_and_jumps_to_main(open_page):
     p.keyboard.press("Enter")
     p.keyboard.press("Tab")
     assert p.evaluate("document.querySelector('main').contains(document.activeElement)")
+
+
+# Footer link hover (Skiper UI's "skiper40", style 1): a thin line under the text
+# sweeps in from the left on hover or keyboard focus, and the Explore links get a ↗.
+FOOTER_LINK = """el => {
+    const line = getComputedStyle(el, '::before'), arrow = getComputedStyle(el, '::after');
+    const range = document.createRange(); range.selectNodeContents(el);
+    const text = [...range.getClientRects()][0];
+    return {
+        lineScale: line.content === 'none' ? null : new DOMMatrix(line.transform).a,
+        lineY: el.getBoundingClientRect().top + parseFloat(line.top),
+        textBottom: text.bottom,
+        arrow: arrow.content,
+        arrowOpacity: +arrow.opacity,
+        underline: getComputedStyle(el).textDecorationLine,
+    };
+}"""
+
+
+@pytest.mark.parametrize("selector, arrow", [
+    ('footer nav a[href="#projects"]', True),
+    (".footer-bye a", False),   # "Back to top ↑" already has its arrow
+])
+def test_footer_links_draw_a_line_on_hover(open_page, selector, arrow):
+    p = open_page(reduced_motion="reduce")   # no transition: read the end state at once
+    p.evaluate(SCROLL_TO_END)
+    link = p.locator(selector)
+    rest = link.evaluate(FOOTER_LINK)
+    assert rest["lineScale"] == 0 and rest["underline"] == "none", rest
+    link.hover()
+    hover = link.evaluate(FOOTER_LINK)
+    assert hover["lineScale"] == 1 and hover["underline"] == "none", hover
+    assert abs(hover["lineY"] - hover["textBottom"]) <= 4, hover   # sits just under the letters
+    if arrow:
+        assert "↗" in rest["arrow"] and rest["arrowOpacity"] == 0, rest
+        assert hover["arrowOpacity"] == 1, hover
+    else:
+        assert "↗" not in hover["arrow"], hover
+
+
+def test_footer_link_line_shows_on_keyboard_focus(open_page):
+    p = open_page(reduced_motion="reduce")
+    link = p.locator('footer nav a[href="#about"]')
+    link.focus()
+    p.keyboard.press("Shift+Tab"); p.keyboard.press("Tab")   # keyboard focus, so :focus-visible
+    assert link.evaluate(FOOTER_LINK)["lineScale"] == 1
+
+
+def test_footer_credits_skiper_ui(open_page):
+    p = open_page()
+    credit = p.locator('.footer-legal a[href^="https://skiper-ui.com"]')
+    expect(credit).to_have_count(1)

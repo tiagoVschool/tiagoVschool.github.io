@@ -307,14 +307,47 @@ footer#contact { padding-top: var(--section-space); }
 }
 .footer-cols nav a,
 .footer-bye a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-width: 44px;
   min-height: 44px;
   text-decoration: none;
 }
-.footer-cols nav a:hover,
-.footer-bye a:hover { text-decoration: underline; }
+/* Hover line, after Skiper UI's "skiper40" (credited in the footer): on hover or keyboard
+   focus a thin line sweeps in under the text from the left, and leaves to the right.
+   The links are 44 px tall with the text in the middle, so the line sits 0.6em below it. */
+.footer-cols nav a::before,
+.footer-bye a::before {
+  content: "";
+  position: absolute;
+  top: calc(50% + 0.6em);
+  left: 0;
+  width: 100%;
+  height: max(1px, 0.06em);
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  pointer-events: none;
+}
+.footer-cols nav a:is(:hover, :focus-visible)::before,
+.footer-bye a:is(:hover, :focus-visible)::before {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+/* The Explore links also get an arrow that rises in ("Back to top ↑" has its own). */
+.footer-cols nav a::after {
+  content: "↗";
+  content: "↗" / "";
+  margin-left: 0.3em;
+  font-size: 0.75em;
+  opacity: 0;
+  transform: translateY(0.25em);
+}
+.footer-cols nav a:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  transform: none;
+}
 .footer-bye a {
   font: 500 0.875rem/1 "Inter", system-ui, sans-serif;
   letter-spacing: 0;
