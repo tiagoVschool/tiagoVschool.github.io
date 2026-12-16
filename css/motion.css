@@ -6,7 +6,8 @@
    Revealed elements end in their plain style (no clip, no dash), so nothing stays clipped.
      mask: headlines slide up from behind a mask line (600 ms)
      wipe: photos uncover left to right (700 ms)
-     draw: strokes draw themselves (timeline 700 ms)
+     draw: strokes draw themselves (the experience path, 1.8 s at an even pace, once
+           js/reveal.js sees nearly all of it on screen)
    The cover doesn't wait for a scroll: it plays on load, from CSS alone, in 400 ms. */
 
 @keyframes reveal-mask {
@@ -36,7 +37,9 @@
   /* Revealed: plays each time the class arrives. backwards keeps each piece hidden through its delay. */
   .js [data-reveal="mask"].is-revealed { animation: reveal-mask 600ms var(--ease) backwards; }
   .js [data-reveal="wipe"].is-revealed { animation: reveal-wipe 700ms var(--ease) backwards; }
-  .js [data-reveal="draw"].is-revealed path { animation: reveal-draw 700ms var(--ease) backwards; }
+  /* Slow enough to watch, and eased in and out rather than out only, so the path doesn't
+     rush through its first half before anyone looks. */
+  .js [data-reveal="draw"].is-revealed path { animation: reveal-draw 1800ms cubic-bezier(0.37, 0, 0.63, 1) backwards; }
 
   /* The cover: 400 ms, no delay (Doherty). */
   .js .intro [data-reveal="mask"].is-revealed { animation: reveal-mask 400ms var(--ease) backwards; }
