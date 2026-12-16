@@ -620,6 +620,10 @@ html:not(.no-js) .email-fallback { display: none; }
   .has-open-project .stage-dim { transition-delay: 0s; }
   ::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: var(--ease); }
 }
+/* Theme switch: js/theme.js grows the new page out of the toggle as a circle, over the old
+   page held still. */
+.theme-wipe::view-transition-old(root),
+.theme-wipe::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

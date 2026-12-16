@@ -143,3 +143,62 @@ def test_menu_gives_way_to_projects(open_page):
     expect(detail).to_be_hidden()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     expect(folder).to_be_focused()
+
+
+# Theme switch wipe (Skiper UI's "skiper26"): the new theme grows out of the toggle as a circle.
+WIPE = """() => {
+  const a = document.documentElement.getAnimations({subtree: true})
+    .find((a) => a.effect?.pseudoElement === '::view-transition-new(root)');
+  if (!a) return null;
+  const k = a.effect.getKeyframes();
+  const nums = (s) => (s.match(/-?[\\d.]+/g) || []).map(Number);
+  return {from: nums(k[0].clipPath), to: nums(k.at(-1).clipPath),
+          duration: a.effect.getTiming().duration};
+}"""
+IN_TRANSITION = "document.documentElement.matches(':active-view-transition')"
+
+
+def test_theme_switch_wipes_out_from_the_toggle(open_page):
+    for width, height in ((1280, 800), (375, 812)):   # the toggle sits top right, or in the bottom pill
+        p = open_page(width=width, height=height)
+        box = p.locator("#theme-toggle").bounding_box()
+        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        p.click("#theme-toggle")
+        p.wait_for_function(f"({WIPE})() !== null", timeout=5000)
+        wipe = p.evaluate(WIPE)
+        r0, x0, y0 = wipe["from"]
+        r1, x1, y1 = wipe["to"]
+        assert r0 == 0 and abs(x0 - cx) <= 1 and abs(y0 - cy) <= 1, (wipe, cx, cy)
+        assert (x1, y1) == (x0, y0), wipe
+        farthest = max(((cx - x) ** 2 + (cy - y) ** 2) ** 0.5 for x in (0, width) for y in (0, height))
+        assert r1 >= farthest - 1, (wipe, farthest)   # ends covering every corner
+        assert 400 <= wipe["duration"] <= 800, wipe
+        p.wait_for_function(f"!{IN_TRANSITION}")
+        assert p.get_attribute("html", "data-theme") == "light"
+        assert "theme-wipe" not in (p.get_attribute("html", "class") or "")
+
+
+def test_theme_switch_is_instant_with_reduced_motion(open_page):
+    p = open_page(reduced_motion="reduce")
+    p.click("#theme-toggle")
+    assert p.evaluate(f"[document.documentElement.dataset.theme, {IN_TRANSITION}]") == ["light", False]
+
+
+def test_theme_switch_without_view_transitions(open_page):
+    p = open_page(init_script="delete Document.prototype.startViewTransition")
+    p.click("#theme-toggle")
+    assert p.evaluate("document.documentElement.dataset.theme") == "light"
+
+
+def test_quick_double_switch_lands_back_where_it_started(open_page):
+    p = open_page()
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.focus("#theme-toggle")
+    p.keyboard.press("Enter"); p.keyboard.press("Enter")   # the second starts mid-wipe
+    p.wait_for_function(f"!{IN_TRANSITION}")
+    p.wait_for_timeout(100)
+    assert p.get_attribute("html", "data-theme") == "dark"
+    expect(p.locator("#theme-toggle")).to_have_attribute("aria-label", "Switch to light theme")
+    assert "theme-wipe" not in (p.get_attribute("html", "class") or "")
+    assert errors == []
