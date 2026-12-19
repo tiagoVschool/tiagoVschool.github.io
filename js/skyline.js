@@ -154,13 +154,19 @@ export function initSkyline() {
   }
 
   // The recolour never runs inside the click: it waits for the next frame and a task of its own,
-  // or, while the loop is off, for the loop to resume.
+  // or, while the loop is off, for the loop to resume. The exception is a theme wipe (js/theme.js),
+  // which changes the theme a frame after the click and then captures the new page: the recolour
+  // runs right then, so the circle uncovers the other scene from its first frame. Deferred, the
+  // first switch (the one that has to draw the scene) left the art unchanged under the circle
+  // until the draw finished, then jumped.
   new MutationObserver(() => {
     syncStill();
     if (!scene) return;
     dirty = true;
     const live = () => band.dataset.state === "running" || band.dataset.state === "ready";
-    if (!live() || pending) return;
+    if (!live()) return;
+    if (root.classList.contains("theme-wipe")) { repaint(false); return; }
+    if (pending) return;
     pending = true;
     requestAnimationFrame(() => setTimeout(() => {
       pending = false;

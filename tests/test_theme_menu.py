@@ -1,5 +1,6 @@
 import re
 
+import pytest
 from playwright.sync_api import expect
 
 from helpers import is_readable
@@ -62,6 +63,32 @@ def test_menu_opens_upward_and_link_closes(open_page):
     assert is_readable(p, "#menu a[href='#about']")
     p.click("#menu a[href='#stack']")
     expect(p.locator("#menu-toggle")).to_have_attribute("aria-expanded", "false")
+
+
+# Early in the pill growing (or shrinking), where the links are, against the pill.
+MENU_MIDWAY = """() => {
+  const pill = document.querySelector('.pill-nav');
+  const grow = pill.getAnimations().find((a) => a.transitionProperty === 'grid-template-rows');
+  if (!grow) return null;
+  grow.pause(); grow.currentTime = 25;   // of 150 ms: the row is about half open
+  const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+  const at = {pillTop: box('.pill-nav').top, menuTop: box('#menu').top, menuBottom: box('#menu').bottom,
+              nameTop: box('.pill-nav__name').top};
+  grow.finish();
+  return at;
+}"""
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (700, 900)])   # a phone, and a narrow window
+def test_menu_links_stay_inside_the_pill_while_it_opens_and_closes(open_page, width, height):
+    p = open_page(width=width, height=height)
+    for _ in ("open", "close"):
+        p.click("#menu-toggle")
+        at = p.evaluate(MENU_MIDWAY)
+        assert at, "no grow transition on the pill"
+        # The links' box (which clips them) stays within the pill, above the name row.
+        assert at["menuTop"] >= at["pillTop"] - 0.5, at
+        assert at["menuBottom"] <= at["nameTop"] + 0.5, at
 
 
 def test_escape_while_closed_does_not_steal_focus(open_page):

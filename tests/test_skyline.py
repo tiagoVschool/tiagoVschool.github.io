@@ -310,3 +310,21 @@ def test_leaving_the_footer_leaves_the_sky_empty_for_the_return(open_page):
     p.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); expect(p.locator(BAND)).to_have_attribute("data-state", "paused")
     left = p.evaluate(CHANGE, line_box(p, d, 0))   # the box again: the canvas has moved with the scroll
     assert brightness(left) > 0 and brightness(typed) - brightness(left) > 20
+
+# The theme wipe: the new page grows out of the toggle as a circle (js/theme.js).
+WIPE_RUNNING = """() => document.documentElement.getAnimations({subtree: true}).some((a) =>
+    a.effect?.pseudoElement === '::view-transition-new(root)' && a.effect.getKeyframes().some((k) => k.clipPath))"""
+
+def test_skyline_wipes_with_the_page_from_the_first_switch(open_page):
+    # The new page the circle uncovers already shows the other scene in its first frame, on the first
+    # switch too (where that scene has to be drawn), so the art wipes over rather than jumping later.
+    p = open_page(); to_footer(p); expect(p.locator(BAND)).to_have_attribute("data-state", "running")
+    p.wait_for_timeout(300)
+    for n in (1, 2):
+        before = p.evaluate(SUM)
+        p.click("#theme-toggle")
+        first = p.wait_for_function(f"(() => ({WIPE_RUNNING})() && ({SUM})())()").json_value()
+        p.wait_for_function("!document.documentElement.matches(':active-view-transition')")
+        p.wait_for_timeout(100)
+        after = p.evaluate(SUM)
+        assert abs(first - after) < abs(first - before), (n, before, first, after)
