@@ -410,8 +410,11 @@ footer#contact { padding-top: var(--section-space); }
 
   /* With JS the menu row starts collapsed; Task 3 opens it (rows 0fr -> 1fr). The menu
      stretches to its row (the pill centres its items), so while the row opens or closes the
-     links are clipped to it instead of spilling over the page around the pill. */
-  .js .pill-nav { grid-template-rows: 0fr auto; }
+     links are clipped to it instead of spilling over the page around the pill.
+     Midway (rows like 0.5fr), the pill sizes itself for a bigger menu row than it then lays
+     out; the rows sit at its bottom edge, so that spare room goes above the links rather than
+     into the name row, which would grow and lift its buttons for a moment. */
+  .js .pill-nav { grid-template-rows: 0fr auto; align-content: end; }
   .js #menu { align-self: stretch; min-height: 0; overflow: hidden; visibility: hidden; }
 
   /* Without JS there is no toggle: the five links wrap inside the pill, beside the name. */

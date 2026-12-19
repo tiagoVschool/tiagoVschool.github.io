@@ -91,6 +91,18 @@ def test_menu_links_stay_inside_the_pill_while_it_opens_and_closes(open_page, wi
         assert at["menuBottom"] <= at["nameTop"] + 0.5, at
 
 
+@pytest.mark.parametrize("width,height", [(390, 844), (700, 900)])
+def test_menu_bottom_row_holds_still_while_the_pill_opens_and_closes(open_page, width, height):
+    # The name, theme toggle and menu button stay put; only the pill's top edge moves.
+    p = open_page(width=width, height=height)
+    rest = p.evaluate("document.querySelector('.pill-nav__name').getBoundingClientRect().top")
+    for _ in ("open", "close"):
+        p.click("#menu-toggle")
+        at = p.evaluate(MENU_MIDWAY)
+        assert at, "no grow transition on the pill"
+        assert abs(at["nameTop"] - rest) <= 0.5, (rest, at)
+
+
 def test_escape_while_closed_does_not_steal_focus(open_page):
     p = open_page(width=375, height=812)
     p.focus("#theme-toggle")
